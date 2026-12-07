@@ -6,7 +6,8 @@ Mobile-first participant app, an admin control centre for Brendan and Lucy, and 
 
 | Path | Who | What |
 |---|---|---|
-| `/i/<token>` | Participants | Personal invite link → sets a session cookie → redirects to `/` |
+| `/` | Participants | Enter the event code, pick your name (first phone keeps it; admins can Release) |
+| `/i/<token>` | Participants | Backup: personal invite link → sets a session cookie → redirects to `/` |
 | `/` | Participants | Home, schedule, race, team, gallery, drinks, results |
 | `/admin` | Brendan, Lucy | Live control, teams, race board, judging, leaderboard, drinks, settings, testing |
 | `/present` | Admin session on the TV laptop | Team reveal, live tracker, lunch presentation, winner reveal |
@@ -28,7 +29,7 @@ npm run dev                 # API on :3000, app on http://localhost:5173
 
 The first boot seeds the primary event (`xmas-26`) with 15 participants, 3 teams, challenges, the question bank and itinerary. Admin logins are `brendan` and `lucy` with the passwords from `.env`.
 
-Participant invite links are in **Admin → People**. For testing, use **Admin → Testing → Create test event**. It copies the live setup into a separate event that you can simulate, reset and delete without touching the real one.
+The event code, its QR link, Release buttons and backup invite links are in **Admin → People**. For testing, use **Admin → Testing → Create test event**. It copies the live setup into a separate event that you can simulate, reset and delete without touching the real one.
 
 ```bash
 npm test            # unit tests (scoring, street smart, question allocation, seeded config)

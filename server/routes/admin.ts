@@ -8,7 +8,8 @@ import { advancePhase, endRace, extendPhase, pauseRace, racePublic, relockDestin
 import { allocate, poolStatus, replaceQuestion } from '../questionsService';
 import { audit } from '../audit';
 import { signedMediaUrl } from '../crypto';
-import { notifyAdmins, notifyEvent, notifyTeam, onlineParticipantIds, refreshParticipantRooms, emitToEvent, emitToAdmins } from '../realtime';
+import { codeEvents, normaliseCode } from './join';
+import { notifyAdmins, notifyEvent, notifyTeam, notifyParticipant, onlineParticipantIds, refreshParticipantRooms, emitToEvent, emitToAdmins } from '../realtime';
 import { COMPLETED_ASSIGNMENT, STAGE_KEYS, stageAtLeast, type StageKey } from '../../shared/constants';
 import { validatePool } from '../../shared/questions';
 import { READINESS_ITEMS } from '../seedData';
@@ -196,6 +197,14 @@ adminRouter.put('/settings', async (req, res) => {
   const { eventId, actor } = await actx(req);
   const patch = z.record(z.string(), z.unknown()).parse(req.body);
   delete patch.readiness;
+  const access = patch.access as { code?: unknown } | undefined;
+  if (access && typeof access.code === 'string') {
+    const code = normaliseCode(access.code);
+    if (code.length < 4) throw new HttpError(400, 'Use at least 4 letters or numbers for the event code.');
+    const clash = (await codeEvents()).find(({ e, s }) => e.id !== eventId && normaliseCode(s.access.code) === code);
+    if (clash) throw new HttpError(409, `“${code}” is already the code for ${clash.e.name}. Pick another.`);
+    access.code = code;
+  }
   const merged = await updateSettings(eventId, patch);
   await audit(actor, eventId, 'settings.update', 'Event', eventId, patch);
   notifyEvent(eventId, ['state', 'home', 'race', 'drinks', 'gallery']);
@@ -318,16 +327,19 @@ adminRouter.delete('/itinerary/:id', async (req, res) => {
 // ───────────────────────────── Teams & participants ─────────────────────────────
 
 adminRouter.get('/teams', async (req, res) => {
-  const { eventId } = await actx(req);
+  const { eventId, e } = await actx(req);
+  const access = settingsOf(e).access;
   const base = baseUrl(req);
   const [teams, people, sessions] = await Promise.all([
     prisma.team.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' } }),
     prisma.participant.findMany({ where: { eventId }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], include: { invitations: { where: { revokedAt: null }, orderBy: { createdAt: 'desc' }, take: 1 } } }),
-    prisma.session.groupBy({ by: ['participantId'], where: { participantId: { not: null }, participant: { eventId } }, _max: { lastSeenAt: true } }),
+    prisma.session.groupBy({ by: ['participantId'], where: { participantId: { not: null }, participant: { eventId }, expiresAt: { gt: new Date() } }, _max: { lastSeenAt: true }, _count: { _all: true } }),
   ]);
   const online = new Set(onlineParticipantIds(eventId));
   const lastSeen = new Map(sessions.map((s) => [s.participantId, s._max.lastSeenAt]));
+  const devices = new Map(sessions.map((s) => [s.participantId, s._count._all]));
   res.json({
+    access: { nameLogin: access.nameLogin, code: access.code, joinUrl: `${base}/` },
     teams: teams.map((t) => ({ ...t, selfieUrl: signedMediaUrl(t.selfieMediaId) })),
     participants: await Promise.all(
       people.map(async (p) => ({
@@ -338,6 +350,7 @@ adminRouter.get('/teams', async (req, res) => {
         sortOrder: p.sortOrder,
         online: online.has(p.id),
         lastSeenAt: lastSeen.get(p.id) ?? null,
+        devices: devices.get(p.id) ?? 0,
         invite: p.invitations[0] ? { createdAt: p.invitations[0].createdAt, lastUsedAt: p.invitations[0].lastUsedAt, useCount: p.invitations[0].useCount, url: await currentInviteUrl(p.id, base) } : null,
       })),
     ),
@@ -445,6 +458,18 @@ adminRouter.post('/participants/:id/revoke', async (req, res) => {
   if (signOut) await prisma.session.deleteMany({ where: { participantId: p.id } });
   await audit(actor, eventId, 'invite.revoke', 'Participant', p.id, { signOut });
   res.json({ ok: true });
+});
+
+/** Sign this person out everywhere so their name can be claimed again (e.g. they switched phones). */
+adminRouter.post('/participants/:id/release', async (req, res) => {
+  const { eventId, actor } = await actx(req);
+  const p = await prisma.participant.findUnique({ where: { id: String(req.params.id) } });
+  if (!p || p.eventId !== eventId) throw new HttpError(404, 'Participant not found');
+  const { count } = await prisma.session.deleteMany({ where: { participantId: p.id } });
+  await audit(actor, eventId, 'participant.release', 'Participant', p.id, { name: p.name, sessions: count });
+  notifyParticipant(p.id, ['state']); // their open app refetches, gets 401 and returns to sign-in
+  notifyAdmins(eventId, ['teams', 'admin']);
+  res.json({ ok: true, signedOut: count });
 });
 
 // ───────────────────────────── Race board (assignments) ─────────────────────────────

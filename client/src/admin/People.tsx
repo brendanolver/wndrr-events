@@ -7,10 +7,10 @@ import { copyText, Page, Panel, Select, TextField, Toggle, useAct, useAdmin, use
 
 interface TeamRow { id: string; name: string; color: string; tagline: string | null; captainId: string | null; readyOverride: boolean; selfieUrl: string | null; eta: string | null }
 interface Person {
-  id: string; name: string; teamId: string | null; active: boolean; online: boolean; lastSeenAt: string | null;
+  id: string; name: string; teamId: string | null; active: boolean; online: boolean; lastSeenAt: string | null; devices: number;
   invite: { createdAt: string; lastUsedAt: string | null; useCount: number; url: string | null } | null;
 }
-export interface TeamsData { teams: TeamRow[]; participants: Person[] }
+export interface TeamsData { teams: TeamRow[]; participants: Person[]; access?: { nameLogin: boolean; code: string; joinUrl: string } }
 
 export default function People() {
   const q = useAdmin<TeamsData>('/teams', ['teams', 'presence', 'team']);
@@ -40,6 +40,13 @@ export default function People() {
         await copyText(r.url, 'New link copied');
       }),
     });
+  const release = (p: Person) =>
+    ask({
+      title: `Release ${p.name}’s name?`,
+      body: `Signs ${p.name} out on ${p.devices === 1 ? 'their phone' : `all ${p.devices} phones`} so they can sign in again with the event code (e.g. new phone, or someone tapped the wrong name). Nothing they submitted is lost.`,
+      confirmLabel: 'Release',
+      onConfirm: () => run('release', () => post(`/api/admin/participants/${p.id}/release`), `${p.name} released`),
+    });
   const revoke = (p: Person) =>
     ask({
       title: `Revoke ${p.name}’s access?`,
@@ -55,8 +62,10 @@ export default function People() {
       title="Teams & invites"
       actions={<Button variant="dark" size="sm" onClick={() => copyText(allLinks(), 'All invite links copied')}>Copy all invite links</Button>}
     >
+      {q.data.access && <AccessPanel access={q.data.access} />}
       <p className="mb-4 max-w-3xl text-sm text-mute">
-        Each link signs one person in on their phone. Send it to them privately (text or Slack DM) — anyone with the link can act as them. Revoke a link if it is shared by mistake.
+        People sign in with the event code and their name — the first phone to claim a name keeps it. Use <b>Release</b> if someone changes phone or taps the wrong name.
+        Personal links still work as a backup: anyone with a link can act as that person, so send links privately.
       </p>
       <div className="grid gap-4 xl:grid-cols-2">
         {groups.map(({ team, people }) => (
@@ -94,9 +103,11 @@ export default function People() {
                     {team?.captainId === p.id && <Pill tone="gold">Captain</Pill>}
                     {!p.active && <Pill tone="mute">Inactive</Pill>}
                     <span className="text-xs text-mute">
-                      {p.online ? 'online' : p.lastSeenAt ? `seen ${fmtAgo(p.lastSeenAt)}` : p.invite?.useCount ? 'opened link' : 'never opened'}
+                      {p.online ? 'online' : p.lastSeenAt ? `seen ${fmtAgo(p.lastSeenAt)}` : 'not signed in'}
+                      {p.devices > 1 && ` · ${p.devices} phones`}
                     </span>
                     <div className="ml-auto flex flex-wrap gap-1">
+                      {p.devices > 0 && <Button size="sm" variant="ghost" onClick={() => release(p)}>Release</Button>}
                       {p.invite?.url ? (
                         <Button size="sm" variant="ghost" onClick={() => copyText(p.invite!.url!, `${p.name}’s link copied`)}>Copy link</Button>
                       ) : (
@@ -185,5 +196,32 @@ function PersonSheet({ person, teamOpts, onClose, onDelete }: { person: Person; 
         <Button className="w-full" variant="outline" onClick={onDelete}>Delete participant…</Button>
       </div>
     </Sheet>
+  );
+}
+
+function AccessPanel({ access }: { access: { nameLogin: boolean; code: string; joinUrl: string } }) {
+  const { run } = useAct();
+  const [code, setCode] = useState(access.code);
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const withCode = `${access.joinUrl}${access.joinUrl.includes('?') ? '&' : '?'}code=${encodeURIComponent(access.code)}`;
+  return (
+    <Panel title="Sign-in with event code" className="mb-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Toggle checked={access.nameLogin} onChange={(v) => run('acc', () => put('/api/admin/settings', { access: { nameLogin: v } }), v ? 'Code sign-in on' : 'Code sign-in off')} label="Allow sign-in with code + name" />
+        <TextField label="Event code" value={code} onChange={setCode} className="w-40" />
+        <Button size="sm" disabled={!clean || clean === access.code} onClick={() => run('code', () => put('/api/admin/settings', { access: { code: clean } }), 'Code updated')}>Save code</Button>
+      </div>
+      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+        <div className="rounded-xl bg-ink px-3 py-2">
+          <div className="eyebrow">Sign-in link</div>
+          <div className="flex items-center gap-2"><span className="flex-1 truncate font-mono text-xs">{access.joinUrl}</span><Button size="sm" variant="ghost" onClick={() => copyText(access.joinUrl, 'Link copied')}>Copy</Button></div>
+        </div>
+        <div className="rounded-xl bg-ink px-3 py-2">
+          <div className="eyebrow">Link with code built in (for a QR code)</div>
+          <div className="flex items-center gap-2"><span className="flex-1 truncate font-mono text-xs">{withCode}</span><Button size="sm" variant="ghost" onClick={() => copyText(withCode, 'Link copied')}>Copy</Button></div>
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-mute">Codes are letters and numbers only, case doesn’t matter. Changing the code doesn’t sign anyone out.</p>
+    </Panel>
   );
 }

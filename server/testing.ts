@@ -1,3 +1,4 @@
+import { codeEvents, normaliseCode } from './routes/join';
 // Test events: a full copy of the live configuration for rehearsals. Nothing here can touch an
 // event that isn't flagged isTest — every entry point checks.
 import crypto from 'node:crypto';
@@ -16,13 +17,25 @@ async function assertTest(eventId: string) {
   return e;
 }
 
+async function freeTestCode() {
+  const used = new Set((await codeEvents()).map(({ s }) => normaliseCode(s.access.code)));
+  if (!used.has('REHEARSAL')) return 'REHEARSAL';
+  for (let i = 0; i < 50; i++) {
+    const c = `TEST${Math.floor(1000 + Math.random() * 9000)}`;
+    if (!used.has(c)) return c;
+  }
+  return `TEST${Date.now()}`;
+}
+
 export async function createTestEvent(actor: Actor) {
   const primary = await prisma.event.findFirst({ where: { isPrimary: true } });
   const stamp = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   const ev = await createSeedEvent({ slug: `test-${Date.now()}`, name: `TEST — ${primary?.name ?? 'Event'} (${stamp})`, isTest: true, isPrimary: false });
   if (primary) {
     // Mirror the live configuration so rehearsals reflect real edits.
-    await prisma.event.update({ where: { id: ev.id }, data: { settings: primary.settings as never, secret: primary.secret as never, startsAt: primary.startsAt } });
+    // Its own sign-in code, so rehearsal phones can never land in the live event.
+    const settings = { ...((primary.settings as Record<string, unknown>) ?? {}), access: { nameLogin: true, code: await freeTestCode() } };
+    await prisma.event.update({ where: { id: ev.id }, data: { settings: settings as never, secret: primary.secret as never, startsAt: primary.startsAt } });
     const [liveChallenges, liveQuestions, liveCats, liveTeams, livePeople] = await Promise.all([
       prisma.challenge.findMany({ where: { eventId: primary.id } }),
       prisma.question.findMany({ where: { eventId: primary.id } }),

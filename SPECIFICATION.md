@@ -10,7 +10,8 @@ PRE_EVENT → TEAM_REVEAL → CAPTAIN_SELECTION → TEAM_SELFIE → RACE_BRIEFIN
 Admins move stages manually. Starting the race sets RACE_ACTIVE, and the destination unlocking for every team sets DESTINATION_REVEALED. RESULTS_REVEALED requires locked results.
 
 ## Access
-- Participants: personal invite link `/i/<token>`. The token is stored only as a SHA-256 hash, plus an AES-GCM copy so admins can re-copy it. Opening it creates a server session (HTTP-only, SameSite=Lax cookie) and redirects to `/` so the token leaves the address bar. Admins can revoke and regenerate links.
+- Participants (main way): open the site, enter the event code, pick your name. The code decides the event (live `XMAS26`; each test event gets its own, e.g. `REHEARSAL`), and codes must be unique. The first phone to claim a name keeps it; a second claim gets 409 until an admin presses **Release** in Admin → People, which signs that name out everywhere. Wrong codes are rate-limited (30 per 15 min per IP). Admin → People → Sign-in with a code holds the on/off switch, the code and a QR-ready link (`/?code=…`).
+- Participants (backup): personal invite link `/i/<token>`. The token is stored only as a SHA-256 hash, plus an AES-GCM copy so admins can re-copy it. Opening it creates a server session (HTTP-only, SameSite=Lax cookie) and redirects to `/` so the token leaves the address bar. Admins can revoke and regenerate links.
 - Admins: username + scrypt password, separate sessions, can switch between the live event and test events.
 - State-changing requests check the Origin header (CSRF).
 

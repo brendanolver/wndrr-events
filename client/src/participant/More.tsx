@@ -67,7 +67,7 @@ export function More({ st }: { st: PState }) {
 
         <button className="w-full py-3 text-center text-xs text-mute underline" onClick={() => setOut(true)}>Sign out of this device</button>
       </div>
-      <Confirm open={out} title="Sign out?" body="You’ll need your personal invite link again to get back in." confirmLabel="Sign out" danger onConfirm={signOut} onClose={() => setOut(false)} />
+      <Confirm open={out} title="Sign out?" body="Your name is freed up — sign back in any time with the event code." confirmLabel="Sign out" danger onConfirm={signOut} onClose={() => setOut(false)} />
     </div>
   );
 }

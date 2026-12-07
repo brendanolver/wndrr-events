@@ -63,6 +63,11 @@ export interface EventSettings {
     intro: string;
   };
   readiness: Record<string, { done: boolean; note?: string; by?: string; at?: string }>;
+  /** Sign-in by event code + picking your name (first phone to claim a name keeps it). */
+  access: {
+    nameLogin: boolean;
+    code: string;
+  };
 }
 
 export interface SecretDestination {

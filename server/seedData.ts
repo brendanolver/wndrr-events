@@ -59,6 +59,7 @@ export const DEFAULT_SETTINGS: EventSettings = {
     ordersLocked: false,
     intro: 'WNDRR is shouting. Pick your first drink and it will be waiting at the bar.',
   },
+  access: { nameLogin: true, code: 'XMAS26' },
   readiness: {},
 };
 

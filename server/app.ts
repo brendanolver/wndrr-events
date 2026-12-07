@@ -9,6 +9,7 @@ import { env } from './env';
 import { HttpError, createSession, destroySession, originCheck, sessionMiddleware, primaryEventId } from './auth';
 import { sha256, verifyPassword } from './crypto';
 import { uploadsRouter, mediaRouter } from './uploads';
+import { joinRouter } from './routes/join';
 import { participantRouter } from './routes/participant';
 import { adminRouter } from './routes/admin';
 import { adminOpsRouter } from './routes/adminOps';
@@ -97,6 +98,7 @@ export function createApp() {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  app.use('/api/join', joinRouter);
   app.use('/api/uploads', uploadsRouter);
   app.use('/api/p', participantRouter);
   app.use('/api/admin', adminRouter);
