@@ -44,7 +44,7 @@ npm run build       # client → dist/client, server → dist/server
 3. Service variables:
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
    - `SESSION_SECRET` = 64+ random characters
-   - `ADMIN_BRENDAN_PASSWORD`, `ADMIN_LUCY_PASSWORD`
+   - `ADMIN_BRENDAN_PASSWORD`, `ADMIN_LUCY_PASSWORD` — these are the passwords (usernames `brendan` / `lucy`, any case). Change one in Railway → it redeploys → the new password works and the old one stops.
    - `NODE_ENV=production`
    - `STORAGE_DIR` is optional (it defaults to the volume mount path)
 4. Build command `npm run build`, start command `npm start` (runs `prisma migrate deploy` first, which never resets data). Healthcheck path `/healthz`.

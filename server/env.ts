@@ -34,6 +34,5 @@ export const env = {
     { username: 'brendan', displayName: 'Brendan', password: process.env.ADMIN_BRENDAN_PASSWORD },
     { username: 'lucy', displayName: 'Lucy', password: process.env.ADMIN_LUCY_PASSWORD },
   ],
-  adminForcePasswordReset: process.env.ADMIN_FORCE_PASSWORD_RESET === 'true',
   sessionDays: Number(process.env.SESSION_DAYS ?? 60),
 };

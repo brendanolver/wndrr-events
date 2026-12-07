@@ -1,7 +1,7 @@
 // Idempotent seeding: admins from env vars, and the primary event the first time the app boots.
 import { prisma } from './db';
 import { env } from './env';
-import { hashPassword, randomToken } from './crypto';
+import { hashPassword, randomToken, verifyPassword } from './crypto';
 import { issueInvitation } from './auth';
 import {
   CHALLENGES, CRITERIA, DEFAULT_SECRET, DEFAULT_SETTINGS, DRINK_CATEGORIES, EVENT_NAME, EVENT_SLUG,
@@ -19,9 +19,12 @@ export async function ensureAdmins() {
       }
       await prisma.adminUser.create({ data: { username: a.username, displayName: a.displayName, passwordHash: hashPassword(password) } });
       console.log(`[seed] created admin ${a.username}${a.password ? '' : ` (dev password: ${password})`}`);
-    } else if (env.adminForcePasswordReset && a.password) {
+    } else if (a.password && !verifyPassword(a.password, existing.passwordHash)) {
+      // The Railway variable is the password: changing it (which redeploys) takes effect on boot,
+      // and signs that admin out everywhere so only the new password works.
       await prisma.adminUser.update({ where: { id: existing.id }, data: { passwordHash: hashPassword(a.password) } });
-      console.log(`[seed] reset password for ${a.username}`);
+      const { count } = await prisma.session.deleteMany({ where: { adminId: existing.id } });
+      console.log(`[seed] password updated for ${a.username} from ADMIN_${a.username.toUpperCase()}_PASSWORD (${count} session(s) signed out)`);
     }
   }
 }
