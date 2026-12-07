@@ -12,10 +12,10 @@ const per = DEFAULT_SETTINGS.questions.perCategory;
 const teams = ['halo', 'pablo', 'reaper'];
 
 describe('NO FILTER question bank', () => {
-  it('has 60 questions', () => expect(QUESTIONS).toHaveLength(60));
+  it('has 54 questions (6 dropped in review, 7 Dec)', () => expect(QUESTIONS).toHaveLength(54));
 
   it('flagged questions are not eligible until approved', () => {
-    const flagged = seededPool.find((q) => q.flagged)!;
+    const flagged = { ...seededPool[0], flagged: true, approved: false };
     expect(isEligible(flagged)).toBe(false);
     expect(isEligible({ ...flagged, active: true, approved: true })).toBe(true);
     expect(isEligible({ ...flagged, active: true, approved: false })).toBe(false);
