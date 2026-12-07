@@ -1,0 +1,533 @@
+// WNDRR Events — database schema.
+// Every event-owned record carries eventId so a test event can never touch live data.
+// Enum-like columns are plain strings validated in code (see shared/constants.ts) so new
+// values never need a destructive migration on event day.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Event {
+  id               String    @id @default(cuid())
+  slug             String    @unique
+  name             String
+  isTest           Boolean   @default(false)
+  isPrimary        Boolean   @default(false)
+  timezone         String    @default("Australia/Melbourne")
+  startsAt         DateTime
+  stage            String    @default("PRE_EVENT")
+  paused           Boolean   @default(false)
+  pausedMessage    String?
+  teamRevealAt     DateTime?
+  resultsLockedAt  DateTime?
+  resultsLockedBy  String?
+  resultsRevealAt  DateTime?
+  settings         Json // public + operational settings (EventSettings in shared/types.ts)
+  secret           Json // secret destination — only served after unlock
+  presentation     Json      @default("{}")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  transitions   EventStateTransition[]
+  participants  Participant[]
+  teams         Team[]
+  itinerary     ItineraryItem[]
+  challenges    Challenge[]
+  assignments   TeamChallengeAssignment[]
+  submissions   Submission[]
+  media         Media[]
+  bonusAwards   BonusAward[]
+  questions     Question[]
+  questionAssignments QuestionAssignment[]
+  criteria      ScoringCriterion[]
+  judgeScores   JudgeScore[]
+  finalResults  FinalResult[]
+  tieDecisions  TieDecision[]
+  drinkCategories DrinkCategory[]
+  drinkItems    DrinkMenuItem[]
+  drinkOrders   DrinkOrder[]
+  announcements Announcement[]
+  race          RaceState?
+  auditLogs     AuditLog[]
+}
+
+model EventStateTransition {
+  id        String   @id @default(cuid())
+  eventId   String
+  fromStage String
+  toStage   String
+  actor     String?
+  reason    String?
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  username     String    @unique
+  displayName  String
+  passwordHash String
+  isJudge      Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+  judgeScores  JudgeScore[]
+}
+
+model Participant {
+  id           String   @id @default(cuid())
+  eventId      String
+  name         String
+  teamId       String?
+  sortOrder    Int      @default(0)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  event        Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team         Team?    @relation("TeamMembers", fields: [teamId], references: [id], onDelete: SetNull)
+  captainOf    Team?    @relation("TeamCaptain")
+  invitations  ParticipantInvitation[]
+  sessions     Session[]
+  drinkOrder   DrinkOrder?
+  submissions  Submission[]
+  announcementReads AnnouncementRead[]
+
+  @@index([eventId])
+}
+
+model ParticipantInvitation {
+  id             String    @id @default(cuid())
+  participantId  String
+  tokenHash      String    @unique // sha256(token) — used for lookup
+  tokenEncrypted String // AES-256-GCM copy so admins can re-copy the link; never the raw token
+  createdAt      DateTime  @default(now())
+  revokedAt      DateTime?
+  lastUsedAt     DateTime?
+  useCount       Int       @default(0)
+  participant    Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id            String       @id // sha256(cookie token)
+  participantId String?
+  adminId       String?
+  eventId       String? // admins: currently selected event
+  createdAt     DateTime     @default(now())
+  expiresAt     DateTime
+  lastSeenAt    DateTime     @default(now())
+  userAgent     String?
+  participant   Participant? @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  admin         AdminUser?   @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([participantId])
+  @@index([adminId])
+}
+
+model Team {
+  id                    String    @id @default(cuid())
+  eventId               String
+  name                  String
+  slug                  String
+  color                 String
+  tagline               String?
+  sortOrder             Int       @default(0)
+  captainId             String?   @unique
+  captainConfirmedAt    DateTime?
+  selfieMediaId         String?
+  readyOverride         Boolean   @default(false)
+  destinationUnlockedAt DateTime?
+  onOurWayAt            DateTime?
+  eta                   String?
+  arrivedAt             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  event                 Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  members               Participant[] @relation("TeamMembers")
+  captain               Participant?  @relation("TeamCaptain", fields: [captainId], references: [id], onDelete: SetNull)
+  assignments           TeamChallengeAssignment[]
+  submissions           Submission[]
+  bonusAwards           BonusAward[]
+  questionAssignments   QuestionAssignment[]
+  judgeScores           JudgeScore[]
+  finalResult           FinalResult?
+
+  @@unique([eventId, slug])
+}
+
+model ItineraryItem {
+  id            String    @id @default(cuid())
+  eventId       String
+  sortOrder     Int       @default(0)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  timeLabel     String? // overrides the computed time label, e.g. "During lunch"
+  title         String
+  description   String?
+  locationName  String?
+  address       String?
+  directionsUrl String?
+  visibility    String    @default("PUBLIC") // PUBLIC | HIDDEN
+  isSecret      Boolean   @default(false) // location masked until the team's destination unlock
+  provisional   Boolean   @default(false)
+  event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, sortOrder])
+}
+
+model Challenge {
+  id                String   @id @default(cuid())
+  eventId           String
+  kind              String // SELFIE | MAIN | BONUS
+  code              String // S00, M01..M04, B01..B08
+  title             String
+  tagline           String?
+  description       String?
+  instructions      String?
+  requirements      Json     @default("[]") // string[]
+  hints             Json     @default("[]") // string[]
+  slots             Json     @default("[]") // SubmissionSlot[]
+  points            Int      @default(0) // max points (bonus: fixed award)
+  scoring           String   @default("JUDGED") // NONE | JUDGED | FIXED | STREET_SMART
+  submissionLabel   String? // "Photo", "Video"
+  requiresConsent   Boolean  @default(false)
+  consentText       String?
+  referenceMediaId  String?
+  referenceLabel    String?
+  externalLink      String?
+  externalLinkLabel String?
+  active            Boolean  @default(true)
+  sortOrder         Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  event             Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  assignments       TeamChallengeAssignment[]
+  submissions       Submission[]
+  bonusAwards       BonusAward[]
+  judgeScores       JudgeScore[]
+
+  @@unique([eventId, code])
+}
+
+model RaceState {
+  eventId           String    @id
+  status            String    @default("NOT_STARTED") // NOT_STARTED | ACTIVE | PAUSED | ENDED
+  round             Int       @default(0)
+  phase             String    @default("NONE") // NONE | CHALLENGE | TRANSITION
+  phaseStartedAt    DateTime?
+  phaseEndsAt       DateTime?
+  pausedRemainingMs Int?
+  startedAt         DateTime?
+  endedAt           DateTime?
+  updatedAt         DateTime  @updatedAt
+  event             Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+}
+
+model TeamChallengeAssignment {
+  id             String    @id @default(cuid())
+  eventId        String
+  teamId         String
+  challengeId    String
+  round          Int
+  // LOCKED | ACTIVE | SUBMITTED | TIMED_OUT | COMPLETE_OVERRIDE | INCOMPLETE
+  status         String    @default("LOCKED")
+  unlockedAt     DateTime?
+  deadlineAt     DateTime?
+  completedAt    DateTime?
+  isLate         Boolean   @default(false)
+  resolvedReason String?
+  resolvedBy     String?
+  updatedAt      DateTime  @updatedAt
+  event          Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team           Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  challenge      Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  submissions    Submission[]
+
+  @@unique([teamId, round])
+  @@unique([teamId, challengeId])
+  @@index([eventId])
+}
+
+model Submission {
+  id                    String    @id @default(cuid())
+  eventId               String
+  teamId                String
+  challengeId           String
+  assignmentId          String?
+  submittedById         String?
+  idempotencyKey        String    @unique
+  // DRAFT | SUBMITTED | APPROVED | REJECTED | RESUBMIT | SUPERSEDED
+  status                String    @default("DRAFT")
+  fields                Json      @default("{}")
+  consentConfirmed      Boolean   @default(false)
+  startedAt             DateTime  @default(now())
+  submittedAt           DateTime?
+  isLate                Boolean   @default(false)
+  proposedPoints        Float?
+  awardedPoints         Float?
+  duplicateFlag         Boolean   @default(false)
+  reviewedBy            String?
+  reviewedAt            DateTime?
+  reviewNote            String?
+  includeInPresentation Boolean   @default(true)
+  highlight             Boolean   @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  event                 Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team                  Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  challenge             Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  assignment            TeamChallengeAssignment? @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  submittedBy           Participant? @relation(fields: [submittedById], references: [id], onDelete: SetNull)
+  media                 SubmissionMedia[]
+  bonusAward            BonusAward?
+
+  @@index([eventId, status])
+  @@index([teamId, challengeId])
+}
+
+model Media {
+  id                    String    @id @default(cuid())
+  eventId               String
+  teamId                String?
+  uploaderParticipantId String?
+  uploaderAdminId       String?
+  kind                  String // IMAGE | VIDEO
+  mime                  String
+  originalName          String?
+  size                  Int
+  receivedBytes         Int       @default(0)
+  sha256                String?
+  storageKey            String?
+  // UPLOADING | STORED | FAILED | DELETED
+  status                String    @default("UPLOADING")
+  // SUBMISSION | GALLERY | SELFIE | BRANDING | REFERENCE
+  purpose               String
+  galleryCategory       String?
+  caption               String?
+  hidden                Boolean   @default(false)
+  duplicateOfId         String?
+  createdAt             DateTime  @default(now())
+  storedAt              DateTime?
+  event                 Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  submissionLinks       SubmissionMedia[]
+
+  @@index([eventId, purpose])
+  @@index([eventId, sha256])
+}
+
+model SubmissionMedia {
+  id           String     @id @default(cuid())
+  submissionId String
+  mediaId      String
+  slotKey      String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  media        Media      @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, slotKey])
+}
+
+// One official award per team per bonus challenge — enforced by the unique constraint.
+model BonusAward {
+  id           String     @id @default(cuid())
+  eventId      String
+  teamId       String
+  challengeId  String
+  submissionId String     @unique
+  points       Float
+  awardedBy    String
+  awardedAt    DateTime   @default(now())
+  event        Event      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team         Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  challenge    Challenge  @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, challengeId])
+}
+
+model Question {
+  id          String   @id @default(cuid())
+  eventId     String
+  number      Int
+  text        String
+  category    String // CHEEKY | PERSONALITY | CREATIVE
+  active      Boolean  @default(true)
+  flagged     Boolean  @default(false)
+  flagReason  String?
+  approved    Boolean  @default(false) // flagged questions need explicit approval before use
+  replaceable Boolean  @default(true) // eligible to be drawn as a replacement
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  assignments QuestionAssignment[]
+
+  @@unique([eventId, number])
+}
+
+model QuestionAssignment {
+  id             String    @id @default(cuid())
+  eventId        String
+  teamId         String
+  questionId     String
+  slot           Int
+  status         String    @default("ACTIVE") // ACTIVE | REPLACED
+  replacedAt     DateTime?
+  replacedReason String?
+  replacedBy     String?
+  createdAt      DateTime  @default(now())
+  event          Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team           Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  question       Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  // A question can only ever be dealt once per event (across all teams, replaced or not).
+  @@unique([eventId, questionId])
+  @@index([teamId])
+}
+
+model ScoringCriterion {
+  id        String  @id @default(cuid())
+  eventId   String
+  key       String
+  label     String
+  maxPoints Int
+  sortOrder Int     @default(0)
+  event     Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  scores    JudgeScore[]
+
+  @@unique([eventId, key])
+}
+
+model JudgeScore {
+  id          String           @id @default(cuid())
+  eventId     String
+  teamId      String
+  challengeId String
+  adminId     String
+  criterionId String
+  points      Float
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  event       Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team        Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  challenge   Challenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  admin       AdminUser        @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  criterion   ScoringCriterion @relation(fields: [criterionId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, challengeId, adminId, criterionId])
+  @@index([eventId])
+}
+
+model FinalResult {
+  id          String   @id @default(cuid())
+  eventId     String
+  teamId      String   @unique
+  rank        Int
+  mainPoints  Float
+  bonusPoints Float
+  totalPoints Float
+  breakdown   Json
+  lockedAt    DateTime @default(now())
+  lockedBy    String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  team        Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model TieDecision {
+  id             String   @id @default(cuid())
+  eventId        String
+  teamIds        Json // tied team ids (sorted)
+  orderedTeamIds Json // judges' decided order, best first
+  reason         String
+  decidedBy      String
+  createdAt      DateTime @default(now())
+  event          Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
+}
+
+model DrinkCategory {
+  id        String          @id @default(cuid())
+  eventId   String
+  name      String
+  sortOrder Int             @default(0)
+  event     Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  items     DrinkMenuItem[]
+}
+
+model DrinkMenuItem {
+  id          String        @id @default(cuid())
+  eventId     String
+  categoryId  String
+  name        String
+  description String?
+  available   Boolean       @default(true)
+  sortOrder   Int           @default(0)
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  category    DrinkCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  orders      DrinkOrder[]
+}
+
+model DrinkOrder {
+  id            String         @id @default(cuid())
+  eventId       String
+  participantId String         @unique
+  drinkItemId   String?
+  noDrink       Boolean        @default(false)
+  status        String         @default("RECEIVED") // RECEIVED | SENT | READY | COLLECTED
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  event         Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participant   Participant    @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  drinkItem     DrinkMenuItem? @relation(fields: [drinkItemId], references: [id], onDelete: SetNull)
+
+  @@index([eventId])
+}
+
+model Announcement {
+  id            String   @id @default(cuid())
+  eventId       String
+  title         String
+  body          String?
+  audience      String   @default("ALL") // ALL | TEAM | PARTICIPANT
+  teamId        String?
+  participantId String?
+  showOnHome    Boolean  @default(true)
+  createdBy     String
+  createdAt     DateTime @default(now())
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  reads         AnnouncementRead[]
+
+  @@index([eventId, createdAt])
+}
+
+model AnnouncementRead {
+  announcementId String
+  participantId  String
+  readAt         DateTime     @default(now())
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  participant    Participant  @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, participantId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  eventId   String?
+  actorType String // ADMIN | PARTICIPANT | SYSTEM
+  actorId   String?
+  actorName String?
+  action    String
+  entity    String?
+  entityId  String?
+  data      Json?
+  createdAt DateTime @default(now())
+  event     Event?   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId, createdAt])
+}
