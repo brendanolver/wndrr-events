@@ -1,0 +1,345 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { useQueryClient } from '@tanstack/react-query';
+import { QUESTION_CATEGORY_LABELS, type QuestionCategory } from '@shared/constants';
+import { Button, Card, Confirm, Empty, ErrorNote, Loading, Pill, ProgressBar, SectionTitle } from '../components/ui';
+import { MediaView } from '../components/media';
+import { post } from '../lib/api';
+import { cx, fmtTime } from '../lib/format';
+import { useRace, useTracker, type ChallengeCard, type MainItem, type PState, type RaceView, type SubmissionView } from './data';
+import { PageHeader, RaceClock } from './bits';
+import { SubmissionForm } from './SubmissionForm';
+
+type Tab = 'main' | 'bonus' | 'tracker';
+
+const ASSIGNMENT_PILL: Record<string, { label: string; tone: 'gold' | 'ok' | 'warn' | 'bad' | 'mute' }> = {
+  LOCKED: { label: 'Locked', tone: 'mute' },
+  ACTIVE: { label: 'Live', tone: 'gold' },
+  SUBMITTED: { label: 'Submitted', tone: 'ok' },
+  COMPLETE_OVERRIDE: { label: 'Complete', tone: 'ok' },
+  TIMED_OUT: { label: 'Time’s up', tone: 'bad' },
+  INCOMPLETE: { label: 'Incomplete', tone: 'bad' },
+};
+const BONUS_PILL: Record<string, { label: string; tone: 'gold' | 'ok' | 'warn' | 'bad' | 'mute' }> = {
+  SUBMITTED: { label: 'In review', tone: 'warn' },
+  APPROVED: { label: 'Approved', tone: 'ok' },
+  REJECTED: { label: 'Rejected', tone: 'bad' },
+  RESUBMIT: { label: 'Resubmit', tone: 'warn' },
+};
+
+export function RacePage({ st }: { st: PState }) {
+  const race = useRace();
+  const [params, setParams] = useSearchParams();
+  const tab = (params.get('tab') as Tab) ?? 'main';
+  const openId = params.get('c');
+  const setTab = (t: Tab) => setParams({ tab: t }, { replace: true });
+
+  if (race.isLoading) return <Loading />;
+  if (!race.data) return <div className="p-5"><ErrorNote error={race.error} /></div>;
+  const r = race.data;
+
+  if (!st.team) {
+    return (
+      <div>
+        <PageHeader eyebrow="The Amazing Race" title="Race" />
+        <div className="px-5"><Empty title="Teams haven’t been revealed yet" body="The race opens after the team reveal, captain pick and team selfie." icon="🏁" /></div>
+      </div>
+    );
+  }
+
+  // Challenge detail view (?c=<challengeId>)
+  if (openId) {
+    const main = r.main.find((m) => m.challenge?.id === openId);
+    const bonus = r.bonus.find((b) => b.challenge.id === openId);
+    if (main?.challenge || bonus) {
+      return (
+        <ChallengeDetail
+          st={st}
+          race={r}
+          challenge={(main?.challenge ?? bonus!.challenge) as ChallengeCard}
+          main={main}
+          bonusSubs={bonus?.submissions}
+          onBack={() => setParams({ tab: main ? 'main' : 'bonus' }, { replace: true })}
+        />
+      );
+    }
+  }
+
+  const mainDone = r.main.filter((m) => m.status === 'SUBMITTED' || m.status === 'COMPLETE_OVERRIDE').length;
+  const bonusDone = r.bonus.filter((b) => b.submissions.some((s) => s.status === 'SUBMITTED' || s.status === 'APPROVED')).length;
+
+  return (
+    <div>
+      <PageHeader eyebrow={`Team ${st.team.name}`} title="The Race" />
+      <div className="sticky top-0 z-30 space-y-3 bg-ink/90 px-5 pb-3 pt-1 backdrop-blur-xl safe-top">
+        <RaceClock race={r.race} warningMinutes={st.event.race.warningMinutes} />
+        <div className="grid grid-cols-3 rounded-full bg-ink-2 p-1 text-xs font-bold uppercase tracking-[0.14em]">
+          {(['main', 'bonus', 'tracker'] as Tab[]).map((t) => (
+            <button key={t} onClick={() => setTab(t)} className={cx('relative rounded-full py-2.5', tab === t ? 'text-ink' : 'text-mute')}>
+              {tab === t && <motion.span layoutId="race-tab" className="absolute inset-0 rounded-full bg-gold" transition={{ type: 'spring', damping: 30, stiffness: 380 }} />}
+              <span className="relative">{t}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="px-5 pt-2">
+        {r.race.status === 'NOT_STARTED' && tab !== 'tracker' && <Briefing st={st} />}
+
+        {tab === 'main' && r.race.status !== 'NOT_STARTED' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-xs font-black uppercase tracking-[0.16em]">
+              <span className="text-mute">Main challenges</span>
+              <span className="text-gold">{mainDone} of {r.main.length} submitted</span>
+            </div>
+            {r.main.map((m) => <MainCard key={m.assignmentId} m={m} onOpen={() => m.challenge && setParams({ tab: 'main', c: m.challenge.id })} />)}
+          </div>
+        )}
+
+        {tab === 'bonus' && r.race.status !== 'NOT_STARTED' && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between text-xs font-black uppercase tracking-[0.16em]">
+              <span className="text-mute">Bonus — any order, any time</span>
+              <span className="text-gold">{bonusDone} of {r.bonus.length} submitted</span>
+            </div>
+            {!r.bonusOpen && <div className="rounded-2xl bg-white/5 px-4 py-3 text-sm text-mute">Bonus submissions are closed.</div>}
+            {r.bonus.map((b) => {
+              const latest = b.submissions[0];
+              const pill = latest ? BONUS_PILL[latest.status] : null;
+              return (
+                <Card key={b.challenge.id} onClick={() => setParams({ tab: 'bonus', c: b.challenge.id })}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-[11px] font-black uppercase tracking-[0.16em] text-mute">{b.challenge.code}</div>
+                      <div className="mt-1 text-lg font-bold leading-tight">{b.challenge.title}</div>
+                      {b.challenge.tagline && <div className="mt-1 text-sm text-mute">{b.challenge.tagline}</div>}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="display text-2xl text-gold">{b.challenge.scoring === 'STREET_SMART' ? `≤${b.challenge.points}` : `+${b.challenge.points}`}</div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-mute">pts</div>
+                    </div>
+                  </div>
+                  {pill && <div className="mt-3"><Pill tone={pill.tone}>{pill.label}</Pill></div>}
+                  {latest?.reviewNote && <div className="mt-2 text-sm text-warn">“{latest.reviewNote}”</div>}
+                </Card>
+              );
+            })}
+          </div>
+        )}
+
+        {tab === 'tracker' && <Tracker myTeamId={st.team.id} />}
+      </div>
+    </div>
+  );
+}
+
+function Briefing({ st }: { st: PState }) {
+  const e = st.event;
+  return (
+    <Card className="mb-4 border-gold/30">
+      <div className="eyebrow !text-gold">Race briefing</div>
+      <div className="display mt-2 text-3xl">Ready, set…</div>
+      <ul className="mt-4 space-y-2 text-sm">
+        <li>• {e.race.rounds} main challenges, one at a time, in your team’s order.</li>
+        <li>• {e.race.challengeMinutes} minutes per challenge, then {e.race.transitionMinutes} minutes to move.</li>
+        <li>• Next challenge unlocks automatically — no peeking ahead.</li>
+        <li>• Bonus challenges are open the whole race, in any order.</li>
+        <li>• Only your captain can submit. Everyone else: create, film, perform.</li>
+        <li>• Points stay secret until lunch.</li>
+      </ul>
+      {e.race.scheduledStartLabel && <div className="mt-4 text-sm font-semibold text-gold">Starts {e.race.scheduledStartLabel}</div>}
+    </Card>
+  );
+}
+
+function MainCard({ m, onOpen }: { m: MainItem; onOpen: () => void }) {
+  const pill = ASSIGNMENT_PILL[m.status] ?? { label: m.status, tone: 'mute' as const };
+  if (!m.challenge) {
+    return (
+      <div className="flex items-center gap-4 rounded-3xl border border-dashed border-line px-5 py-5 text-mute">
+        <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white/5 text-lg">🔒</div>
+        <div>
+          <div className="text-[11px] font-black uppercase tracking-[0.16em]">Round {m.round}</div>
+          <div className="font-semibold">Locked — unlocks when the round starts</div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <Card onClick={onOpen} className={cx(m.status === 'ACTIVE' && 'border-gold/50 shadow-[0_0_40px_-12px_rgba(212,185,139,0.45)]')}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="text-[11px] font-black uppercase tracking-[0.16em] text-mute">Round {m.round}</div>
+        <Pill tone={pill.tone}>{pill.label}</Pill>
+      </div>
+      <div className="display mt-2 text-2xl leading-none">{m.challenge.title}</div>
+      {m.challenge.tagline && <div className="mt-2 text-sm text-mute">{m.challenge.tagline}</div>}
+      {m.submission && <div className="mt-3 text-xs text-ok">Submitted {fmtTime(m.submission.submittedAt)}{m.submission.isLate ? ' (late)' : ''}</div>}
+    </Card>
+  );
+}
+
+function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack }: {
+  st: PState; race: RaceView; challenge: ChallengeCard; main?: MainItem; bonusSubs?: SubmissionView[]; onBack: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const isCaptain = st.me.isCaptain;
+  const latest = main?.submission ?? bonusSubs?.[0] ?? null;
+  const open = main ? main.status === 'ACTIVE' || (main.status === 'SUBMITTED' && race.race.round === main.round && race.race.phase === 'CHALLENGE') : race.bonusOpen;
+  const bonusLocked = !main && latest?.status === 'APPROVED' && challenge.scoring !== 'STREET_SMART';
+  const canSubmit = isCaptain && open && !bonusLocked;
+  const showForm = canSubmit && (!latest || editing || latest.status === 'REJECTED' || latest.status === 'RESUBMIT' || (!main && challenge.scoring === 'STREET_SMART' && editing));
+  const isNoFilter = challenge.code === 'M04' || challenge.title.toUpperCase().includes('NO FILTER');
+
+  return (
+    <div className="pb-6">
+      <div className="sticky top-0 z-30 flex items-center gap-3 bg-ink/90 px-5 py-3 backdrop-blur-xl safe-top">
+        <button onClick={onBack} className="grid h-10 w-10 place-items-center rounded-full bg-white/10" aria-label="Back">←</button>
+        <div className="min-w-0 flex-1"><RaceClock race={race.race} compact warningMinutes={st.event.race.warningMinutes} /></div>
+      </div>
+      <div className="space-y-5 px-5 pt-3">
+        <div>
+          <div className="eyebrow">{main ? `Round ${main.round} · Main challenge` : `${challenge.code} · Bonus · ${challenge.scoring === 'STREET_SMART' ? `up to ${challenge.points}` : `+${challenge.points}`} pts`}</div>
+          <h1 className="display mt-2 text-4xl leading-[0.95]">{challenge.title}</h1>
+          {challenge.tagline && <div className="serif-accent mt-2 text-xl text-gold">{challenge.tagline}</div>}
+        </div>
+        {challenge.description && <p className="whitespace-pre-line text-[15px] leading-relaxed text-fg/90">{challenge.description}</p>}
+        {challenge.referenceUrl && (
+          <div>
+            <div className="eyebrow mb-2">{challenge.referenceLabel ?? 'Reference'}</div>
+            <MediaView kind="IMAGE" url={challenge.referenceUrl} className="w-full rounded-3xl" fit="contain" />
+          </div>
+        )}
+        {challenge.instructions && (
+          <Card>
+            <div className="eyebrow mb-2">How it works</div>
+            <div className="whitespace-pre-line text-sm leading-relaxed">{challenge.instructions}</div>
+          </Card>
+        )}
+        {challenge.requirements.length > 0 && (
+          <Card>
+            <div className="eyebrow mb-2">Must include</div>
+            <ul className="space-y-2 text-sm">{challenge.requirements.map((x) => <li key={x} className="flex gap-2"><span className="text-gold">✓</span>{x}</li>)}</ul>
+          </Card>
+        )}
+        {challenge.hints.length > 0 && (
+          <Card>
+            <div className="eyebrow mb-2">Tips</div>
+            <ul className="space-y-2 text-sm text-mute">{challenge.hints.map((x) => <li key={x}>• {x}</li>)}</ul>
+          </Card>
+        )}
+        {challenge.externalLink && (
+          <a href={challenge.externalLink} target="_blank" rel="noreferrer" className="block rounded-2xl border border-line bg-ink-2 px-4 py-3 text-sm font-semibold text-gold underline">{challenge.externalLinkLabel ?? challenge.externalLink}</a>
+        )}
+
+        {isNoFilter && <NoFilterQuestions race={race} isCaptain={isCaptain} />}
+
+        <section>
+          <SectionTitle eyebrow="Submission" />
+          {latest && !showForm && <SubmittedView sub={latest} challenge={challenge} />}
+          {latest && !showForm && canSubmit && (main || challenge.scoring === 'STREET_SMART' || latest.status === 'SUBMITTED') && (
+            <Button variant="outline" className="mt-3 w-full" onClick={() => setEditing(true)}>{!main && challenge.scoring === 'STREET_SMART' && latest.status === 'APPROVED' ? 'Try a better street' : 'Replace submission'}</Button>
+          )}
+          {showForm && <SubmissionForm challenge={challenge} resubmitting={Boolean(latest)} onDone={() => setEditing(false)} />}
+          {!isCaptain && open && !latest && (
+            <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-mute">Only your captain can submit. Get the content on their phone — AirDrop works great.</div>
+          )}
+          {!open && !latest && (
+            <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-mute">{main?.status === 'TIMED_OUT' ? 'Time ran out before a submission came in. Talk to Brendan or Lucy if something went wrong.' : 'Submissions are closed for this challenge.'}</div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function SubmittedView({ sub, challenge }: { sub: SubmissionView; challenge: ChallengeCard }) {
+  const pill = BONUS_PILL[sub.status];
+  return (
+    <Card className="border-ok/30">
+      <div className="flex items-center justify-between">
+        <div className="font-bold text-ok">✓ Submitted {fmtTime(sub.submittedAt)}{sub.isLate ? ' (late)' : ''}</div>
+        {challenge.kind === 'BONUS' && pill && <Pill tone={pill.tone}>{pill.label}</Pill>}
+      </div>
+      {sub.reviewNote && <div className="mt-2 text-sm text-warn">Note from the judges: “{sub.reviewNote}”</div>}
+      {sub.media.length > 0 && (
+        <div className={cx('mt-3 grid gap-2', sub.media.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
+          {sub.media.map((m) => <MediaView key={m.slotKey} kind={m.kind} url={m.url} className="aspect-square w-full rounded-2xl" />)}
+        </div>
+      )}
+      {sub.fields && Object.entries(sub.fields).map(([k, v]) => (
+        <div key={k} className="mt-2 break-all text-sm"><span className="text-mute">{challenge.slots.find((s) => s.key === k)?.label ?? k}: </span>{v.startsWith('http') ? <a href={v} target="_blank" rel="noreferrer" className="text-gold underline">{v}</a> : v}</div>
+      ))}
+    </Card>
+  );
+}
+
+function NoFilterQuestions({ race, isCaptain }: { race: RaceView; isCaptain: boolean }) {
+  const qc = useQueryClient();
+  const [target, setTarget] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  if (!race.questions.length) return null;
+  const left = race.questionReplacementsLeft ?? 0;
+  const replace = async () => {
+    if (!target) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await post(`/api/p/questions/${target}/replace`, { reason: 'Team requested swap' });
+      qc.invalidateQueries({ queryKey: ['p', 'race'] });
+      setTarget(null);
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section>
+      <SectionTitle eyebrow="Your questions" action={isCaptain ? <span className="text-xs text-mute">{left} swap{left === 1 ? '' : 's'} left</span> : undefined} />
+      <div className="space-y-2">
+        {race.questions.map((q, i) => (
+          <Card key={q.assignmentId} className="!p-4">
+            <div className="flex items-start gap-3">
+              <div className="display w-7 shrink-0 text-xl text-gold">{i + 1}</div>
+              <div className="flex-1">
+                <div className="text-[10px] font-black uppercase tracking-[0.16em] text-mute">{QUESTION_CATEGORY_LABELS[q.category as QuestionCategory] ?? q.category}</div>
+                <div className="mt-1 font-semibold leading-snug">{q.text}</div>
+              </div>
+              {isCaptain && left > 0 && <button className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold" onClick={() => setTarget(q.assignmentId)}>Swap</button>}
+            </div>
+          </Card>
+        ))}
+      </div>
+      <Confirm open={Boolean(target)} title="Swap this question?" body="You’ll get a different question from the same category. This can’t be undone." confirmLabel="Swap question" busy={busy} onConfirm={replace} onClose={() => setTarget(null)}>
+        <ErrorNote error={err} />
+      </Confirm>
+    </section>
+  );
+}
+
+function Tracker({ myTeamId }: { myTeamId: string }) {
+  const t = useTracker();
+  if (t.isLoading) return <Loading />;
+  const teams = t.data?.teams ?? [];
+  return (
+    <div className="space-y-3">
+      <div className="text-xs font-black uppercase tracking-[0.16em] text-mute">Main challenges completed · no points shown</div>
+      {teams.map((tm) => (
+        <Card key={tm.teamId} className={cx(tm.teamId === myTeamId && 'border-gold/40')}>
+          <div className="flex items-center gap-4">
+            {tm.selfieUrl ? <img src={tm.selfieUrl} alt="" className="h-14 w-14 rounded-2xl object-cover" style={{ boxShadow: `0 0 0 2px ${tm.color}` }} /> : <div className="h-14 w-14 rounded-2xl" style={{ background: `${tm.color}33` }} />}
+            <div className="flex-1">
+              <div className="flex items-baseline justify-between">
+                <div className="display text-xl">{tm.name}{tm.teamId === myTeamId && <span className="ml-2 text-xs font-bold text-gold">YOU</span>}</div>
+                <div className="tabular text-sm font-bold">{tm.completed}/{tm.total}</div>
+              </div>
+              <ProgressBar value={tm.total ? tm.completed / tm.total : 0} color={tm.color} className="mt-2" />
+            </div>
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
