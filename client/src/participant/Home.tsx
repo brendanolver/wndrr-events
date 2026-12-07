@@ -24,7 +24,7 @@ export function Home({ st }: { st: PState }) {
           </div>
           <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}>
             {e.headlineLines.map((l, i) => (
-              <div key={i} className={i === 1 ? 'display text-[19vw] leading-[0.84] text-gold sm:text-[92px]' : 'display text-[19vw] leading-[0.84] sm:text-[92px]'}>{l}</div>
+              <div key={i} className={i === 1 ? 'display text-[17vw] leading-[0.86] text-gold sm:text-[88px]' : 'display text-[17vw] leading-[0.86] sm:text-[88px]'}>{l}</div>
             ))}
             <div className="mt-5 text-xs font-bold tracking-[0.24em] text-fg/80">{e.dateLine}</div>
             <div className="serif-accent mt-2 text-[26px] leading-tight">{e.tagline}</div>

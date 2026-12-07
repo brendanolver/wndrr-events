@@ -76,7 +76,7 @@ export function RacePage({ st }: { st: PState }) {
         <RaceClock race={r.race} warningMinutes={st.event.race.warningMinutes} />
         <div className="grid grid-cols-3 rounded-full bg-ink-2 p-1 text-xs font-bold uppercase tracking-[0.14em]">
           {(['main', 'bonus', 'tracker'] as Tab[]).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={cx('relative rounded-full py-2.5', tab === t ? 'text-ink' : 'text-mute')}>
+            <button key={t} onClick={() => setTab(t)} className={cx('relative rounded-full py-2.5 uppercase', tab === t ? 'text-ink' : 'text-mute')}>
               {tab === t && <motion.span layoutId="race-tab" className="absolute inset-0 rounded-full bg-gold" transition={{ type: 'spring', damping: 30, stiffness: 380 }} />}
               <span className="relative">{t}</span>
             </button>

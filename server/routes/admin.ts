@@ -210,6 +210,7 @@ adminRouter.put('/secret', async (req, res) => {
   await prisma.event.update({ where: { id: eventId }, data: { secret: merged as never } });
   await audit(actor, eventId, 'secret.update', 'Event', eventId, patch);
   notifyEvent(eventId, ['destination']);
+  notifyAdmins(eventId, ['settings', 'readiness']);
   res.json({ secret: merged });
 });
 
@@ -258,6 +259,8 @@ adminRouter.put('/readiness/:key', async (req, res) => {
   const s = settingsOf(e);
   s.readiness[String(req.params.key)] = { done: body.done, note: body.note, by: actor.name, at: new Date().toISOString() };
   await prisma.event.update({ where: { id: eventId }, data: { settings: s as never } });
+  await audit(actor, eventId, 'readiness.update', 'Event', eventId, { key: String(req.params.key), done: body.done });
+  notifyAdmins(eventId, ['readiness']);
   res.json({ ok: true });
 });
 

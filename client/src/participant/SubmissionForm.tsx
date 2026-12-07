@@ -186,7 +186,7 @@ export function SubmissionForm({ challenge, purpose = 'SUBMISSION', submitLabel,
 
       <ErrorNote error={err} />
       <Button size="lg" className="w-full" disabled={!ready || anyUploading} loading={busy} onClick={submit}>
-        {anyUploading ? 'Uploading…' : submitLabel ?? challenge.submissionLabel ?? 'Submit'}
+        {anyUploading ? 'Uploading…' : submitLabel ?? (challenge.submissionLabel ? `Submit ${challenge.submissionLabel.toLowerCase()}` : 'Submit')}
       </Button>
       {anyUploading && <div className="text-center text-xs text-mute">Keep this tab open. Uploads keep going if you switch tabs in the app.</div>}
     </div>
