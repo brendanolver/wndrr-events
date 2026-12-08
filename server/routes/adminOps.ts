@@ -171,7 +171,7 @@ adminOpsRouter.get('/drinks', async (req, res) => {
   ]);
   const rows = people.map((p) => {
     const o = orders.find((x) => x.participantId === p.id);
-    return { participantId: p.id, name: p.name, team: p.team?.name ?? null, order: o ? { id: o.id, drink: o.noDrink ? 'No drink' : o.drinkItem?.name ?? '(removed item)', category: o.drinkItem?.category.name ?? null, status: o.status, updatedAt: o.updatedAt, noDrink: o.noDrink } : null };
+    return { participantId: p.id, name: p.name, teamId: p.teamId ?? null, team: p.team?.name ?? null, order: o ? { id: o.id, drink: o.noDrink ? 'No drink' : o.drinkItem?.name ?? '(removed item)', category: o.drinkItem?.category.name ?? null, status: o.status, updatedAt: o.updatedAt, noDrink: o.noDrink } : null };
   });
   const consolidated: Record<string, number> = {};
   for (const o of orders) {
@@ -274,9 +274,13 @@ adminOpsRouter.put('/drinks/orders/:id', async (req, res) => {
 });
 adminOpsRouter.post('/drinks/orders/bulk-status', async (req, res) => {
   const { eventId, actor } = await actx(req);
-  const { status, from } = z.object({ status: z.enum(DRINK_ORDER_STATUSES), from: z.enum(DRINK_ORDER_STATUSES).optional() }).parse(req.body);
-  const r = await prisma.drinkOrder.updateMany({ where: { eventId, ...(from ? { status: from } : {}) }, data: { status } });
-  await audit(actor, eventId, 'drinks.order.bulk-status', 'Event', eventId, { status, from, count: r.count });
+  const { status, from, teamId } = z.object({ status: z.enum(DRINK_ORDER_STATUSES), from: z.enum(DRINK_ORDER_STATUSES).optional(), teamId: z.string().optional() }).parse(req.body);
+  if (teamId) {
+    const team = await prisma.team.findUnique({ where: { id: teamId } });
+    if (!team || team.eventId !== eventId) throw new HttpError(404, 'Team not found');
+  }
+  const r = await prisma.drinkOrder.updateMany({ where: { eventId, ...(from ? { status: from } : {}), ...(teamId ? { noDrink: false, participant: { is: { teamId } } } : {}) }, data: { status } });
+  await audit(actor, eventId, 'drinks.order.bulk-status', 'Event', eventId, { status, from, teamId, count: r.count });
   notifyEvent(eventId, ['drinks']);
   notifyAdmins(eventId, ['drinks']);
   res.json({ ok: true, count: r.count });

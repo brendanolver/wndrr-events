@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { stageLabel } from '../../../shared/constants';
+import { APP_VERSION } from '../../../shared/version';
 import { post } from '../lib/api';
 import { useMe } from '../lib/auth';
 import { connectRealtime, disconnectRealtime } from '../lib/realtime';
@@ -79,6 +80,7 @@ function Login({ signedInAsParticipant }: { signedInAsParticipant: boolean }) {
         <label className="mb-5 block"><div className="eyebrow mb-1">Password</div><input className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         <ErrorNote error={err} />
         <Button type="submit" className="mt-4 w-full" loading={busy} disabled={!username || !password}>Sign in</Button>
+        <div className="mt-6 text-center text-xs text-mute">v{APP_VERSION}</div>
       </form>
     </div>
   );
@@ -181,6 +183,7 @@ function Shell() {
           <div className="mt-4 border-t border-line px-6 pt-4 text-xs text-mute">
             {me.data.admin.displayName}{me.data.admin.isJudge ? ' · judge' : ''}
             <button className="ml-2 underline" onClick={logout}>Sign out</button>
+            <div className="mt-2">v{APP_VERSION}</div>
           </div>
         </aside>
         <div className="min-w-0 flex-1">
@@ -225,7 +228,7 @@ function Shell() {
           <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-ink-2 py-6 safe-top">
             {sidebarHead}
             <nav className="px-3">{navList(true)}</nav>
-            <div className="px-6 text-xs text-mute">{me.data.admin.displayName} · <button className="underline" onClick={logout}>Sign out</button></div>
+            <div className="px-6 text-xs text-mute">{me.data.admin.displayName} · <button className="underline" onClick={logout}>Sign out</button><div className="mt-2">v{APP_VERSION}</div></div>
           </div>
         </div>
       )}

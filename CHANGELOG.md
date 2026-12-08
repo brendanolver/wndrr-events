@@ -1,0 +1,26 @@
+# Changelog
+
+Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
+
+## v1.0.6 — 2026-12-09
+- Drinks: each team's arrival card now has **Copy team order** (that team's drinks, ready to paste to the bar) and a button that moves just that team's drinks to the next step (Sent to bar → Ready → Collected).
+
+## v1.0.5 — 2026-12-09
+- Yacht cruise: DJ Gaz Kempster is on board (schedule item for new/test events, and the home-screen card during the cruise).
+
+## v1.0.4 — 2026-12-09
+- Version number now shows in the admin screen (sidebar, mobile menu and sign-in page).
+- `/healthz` now reports the version, so you can confirm what's live on Railway after a deploy.
+- Added this CHANGELOG.
+
+## v1.0.3 — 2026-12-07
+- NO FILTER question bank reviewed: 7 approved, 2 reworded, 6 dropped.
+
+## v1.0.2 — 2026-12-07
+- Admin passwords follow the Railway variables (change one in Railway → redeploy → new password works).
+
+## v1.0.1 — 2026-12-07
+- Sign in with event code + name.
+
+## v1.0.0 — 2026-12-07
+- First build: backend, participant app, admin control centre, presentation screen, Railway config.

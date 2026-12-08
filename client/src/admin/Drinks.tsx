@@ -8,7 +8,7 @@ import { copyText, Page, Panel, Select, StatusPill, TextField, Toggle, useAct, u
 interface DrinksData {
   enabled: boolean; locked: boolean; intro: string;
   categories: { id: string; name: string; sortOrder: number; items: { id: string; name: string; description: string | null; available: boolean; sortOrder: number; categoryId: string }[] }[];
-  rows: { participantId: string; name: string; team: string | null; order: { id: string; drink: string; category: string | null; status: string; updatedAt: string; noDrink: boolean } | null }[];
+  rows: { participantId: string; name: string; teamId: string | null; team: string | null; order: { id: string; drink: string; category: string | null; status: string; updatedAt: string; noDrink: boolean } | null }[];
   consolidated: { name: string; qty: number }[];
   totals: { orders: number; drinks: number; noDrink: number; outstanding: number };
   statuses: { key: string; label: string }[];
@@ -37,6 +37,36 @@ export default function Drinks() {
     ...d.rows.filter((r) => r.order).map((r) => `${r.name}${r.team ? ` (${r.team})` : ''}: ${r.order!.drink}`),
     ...(d.totals.outstanding ? ['', `Not ordered yet: ${d.rows.filter((r) => !r.order).map((r) => r.name).join(', ')}`] : []),
   ].join('\n');
+  // One team's order, ready to paste to the bar when that team is on its way.
+  const teamSummary = (teamId: string, teamName: string) => {
+    const rows = d.rows.filter((r) => r.teamId === teamId);
+    const drinks = rows.filter((r) => r.order && !r.order.noDrink);
+    const counts = new Map<string, number>();
+    for (const r of drinks) counts.set(r.order!.drink, (counts.get(r.order!.drink) ?? 0) + 1);
+    const noDrink = rows.filter((r) => r.order?.noDrink).map((r) => r.name);
+    const missing = rows.filter((r) => !r.order).map((r) => r.name);
+    return [
+      `${teamName} — ${drinks.length} drink${drinks.length === 1 ? '' : 's'}`,
+      '',
+      ...[...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name, qty]) => `${qty} × ${name}`),
+      '',
+      'By person:',
+      ...drinks.map((r) => `${r.name}: ${r.order!.drink}`),
+      ...(noDrink.length ? ['', `No drink: ${noDrink.join(', ')}`] : []),
+      ...(missing.length ? ['', `Not ordered yet: ${missing.join(', ')}`] : []),
+    ].join('\n');
+  };
+  // Next step for a team's orders: Received → Sent to bar → Ready → Collected.
+  const STEPS: { from: string; to: string; label: string }[] = [
+    { from: 'RECEIVED', to: 'SENT', label: 'Send team’s drinks to bar' },
+    { from: 'SENT', to: 'READY', label: 'Mark team’s drinks ready' },
+    { from: 'READY', to: 'COLLECTED', label: 'Mark team’s drinks collected' },
+  ];
+  const teamStep = (teamId: string) => {
+    const statuses = d.rows.filter((r) => r.teamId === teamId && r.order && !r.order.noDrink).map((r) => r.order!.status);
+    const step = STEPS.find((st) => statuses.includes(st.from));
+    return step ? { ...step, count: statuses.filter((x) => x === step.from).length } : null;
+  };
 
   return (
     <Page
@@ -62,6 +92,19 @@ export default function Drinks() {
                 {t.arrivedAt && <Pill tone="ok">Arrived {fmtTime(t.arrivedAt)}</Pill>}
                 <Pill tone="mute">Drinks {t.drinksOrdered}/{t.members}</Pill>
               </div>
+              {(() => {
+                const step = teamStep(t.id);
+                return (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button size="sm" variant="dark" onClick={() => copyText(teamSummary(t.id, t.name), `${t.name} order copied`)}>Copy team order</Button>
+                    {step && (
+                      <Button size="sm" onClick={() => run('team-st', () => post('/api/admin/drinks/orders/bulk-status', { teamId: t.id, from: step.from, status: step.to }), `${t.name}: ${step.count} → ${d.statuses.find((x) => x.key === step.to)?.label}`)}>
+                        {step.label} ({step.count})
+                      </Button>
+                    )}
+                  </div>
+                );
+              })()}
               <div className="mt-2 flex gap-2">
                 {!t.arrivedAt ? (
                   <Button size="sm" variant="dark" onClick={() => run('arr', () => put(`/api/admin/teams/${t.id}`, { arrived: true }), `${t.name} arrived`)}>Mark arrived</Button>

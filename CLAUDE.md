@@ -24,3 +24,4 @@ Event-day app for WNDRR team events (first: WNDRR XMAS '26, Fri 11 Dec 2026). Se
 
 ## Versioning
 `package.json` version bumps on every change (patch, rolls to the next minor at .9).
+The version is read from `package.json` by `shared/version.ts`, shown in the admin sidebar/sign-in page and returned by `/healthz`. Add a `CHANGELOG.md` entry with every bump.

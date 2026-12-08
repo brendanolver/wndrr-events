@@ -14,6 +14,7 @@ import { participantRouter } from './routes/participant';
 import { adminRouter } from './routes/admin';
 import { adminOpsRouter } from './routes/adminOps';
 import { audit } from './audit';
+import { APP_VERSION } from '../shared/version';
 
 export function createApp() {
   const app = express();
@@ -32,7 +33,7 @@ export function createApp() {
   app.get('/healthz', async (_req, res) => {
     try {
       await prisma.$queryRaw`SELECT 1`;
-      res.json({ ok: true, time: new Date().toISOString() });
+      res.json({ ok: true, version: APP_VERSION, time: new Date().toISOString() });
     } catch {
       res.status(503).json({ ok: false });
     }

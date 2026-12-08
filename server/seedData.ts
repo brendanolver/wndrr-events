@@ -117,7 +117,7 @@ export const ITINERARY: ItinSeed[] = [
   { timeLabel: 'During lunch', title: 'Challenge presentations and winner reveal', description: 'The WNDRR Cup is awarded.', ...SECRET },
   { time: '15:55', title: 'Depart for yacht', ...YACHT },
   { time: '16:25', title: 'Yacht boarding', description: 'Boarding is five minutes before departure.', ...YACHT },
-  { time: '16:30', title: 'Queen Royal yacht cruise and DJ', ...YACHT },
+  { time: '16:30', title: 'Queen Royal yacht cruise and DJ', description: 'DJ Gaz Kempster is on board.', ...YACHT },
 ];
 
 export interface ChallengeSeed {
