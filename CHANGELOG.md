@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.0.9 — 2026-12-09
+- Drinks: **Paste menu** on Drinks & arrivals loads a whole menu at once (`## Category` headings, one `Name | description` per line). Can add to the menu or replace it; replacing is refused once orders exist so none get orphaned.
+
 ## v1.0.8 — 2026-12-09
 - Heels note corrected: heels are only banned *inside* the boat. It now lives only in the schedule item ("No heels allowed inside the boat."); removed from the home-screen cruise card.
 

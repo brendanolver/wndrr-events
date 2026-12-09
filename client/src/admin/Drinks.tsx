@@ -199,8 +199,11 @@ function MenuEditor({ d }: { d: DrinksData }) {
   const { ask, node } = useAsk();
   const [cat, setCat] = useState('');
   const [newItem, setNewItem] = useState<Record<string, { name: string; description: string }>>({});
+  const [paste, setPaste] = useState<string | null>(null);
+  const [replace, setReplace] = useState(false);
+  const hasMenu = d.categories.some((c) => c.items.length);
   return (
-    <Panel title="Menu">
+    <Panel title="Menu" actions={<Button size="sm" variant="dark" onClick={() => { setPaste(''); setReplace(hasMenu); }}>Paste menu</Button>}>
       <div className="space-y-4">
         {d.categories.map((c) => (
           <div key={c.id} className="rounded-2xl border border-line bg-ink/50 p-3">
@@ -231,6 +234,17 @@ function MenuEditor({ d }: { d: DrinksData }) {
           <Button size="sm" variant="dark" disabled={!cat.trim()} onClick={() => run('ac', () => post('/api/admin/drinks/categories', { name: cat.trim() }), 'Category added').then(() => setCat(''))}>Add category</Button>
         </div>
       </div>
+      {paste !== null && (
+        <Sheet open onClose={() => setPaste(null)} title="Paste a menu">
+          <p className="mb-2 text-sm text-mute">One heading per category, then one drink per line. Anything after “|” is the description.</p>
+          <textarea className="field font-mono text-xs" rows={14} value={paste} onChange={(e) => setPaste(e.target.value)} spellCheck={false}
+            placeholder={'## Cocktails\nFifth Avenue Vesper | Belvedere, Beefeater, Italicus, Lillet\n\n## Beer\nStone & Wood Pacific Ale'} aria-label="Menu text" />
+          <div className="my-3"><Toggle checked={replace} onChange={setReplace} label="Replace the current menu (otherwise adds to it)" /></div>
+          <Button className="w-full" disabled={!paste.trim()} onClick={() => run('imp', () => post<{ categories: number; items: number }>('/api/admin/drinks/import', { text: paste, replace }), 'Menu imported').then((r) => r && setPaste(null))}>
+            {replace ? 'Replace menu' : 'Add to menu'}
+          </Button>
+        </Sheet>
+      )}
       {node}
     </Panel>
   );

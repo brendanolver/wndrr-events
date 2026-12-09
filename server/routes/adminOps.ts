@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { prisma } from '../db';
 import { HttpError } from '../auth';
 import { actx } from './admin';
-import { loadEvent, presentationOf, secretOf, setStage, settingsOf, updateSettings } from '../eventService';
+import { loadEvent, presentationOf, secretOf, setStage, settingsOf, updateSettings, withLock } from '../eventService';
 import { reviewBonus, slotsOf } from '../submissions';
 import { finalResults, getLeaderboard, lockResults, notifyResultsRevealed, recordTieDecision, setJudgeScores, unlockResults } from '../scoringService';
 import { audit } from '../audit';
@@ -16,6 +16,7 @@ import { streetSmartScore } from '../../shared/scoring';
 import { DRINK_ORDER_STATUSES, DRINK_ORDER_STATUS_LABELS, STAGES } from '../../shared/constants';
 import { createTestEvent, deleteTestEvent, resetTestEvent, simulate } from '../testing';
 import { buildSlides } from '../presentation';
+import { parseMenuText } from '../../shared/menu';
 
 export const adminOpsRouter = express.Router();
 
@@ -234,6 +235,36 @@ adminOpsRouter.delete('/drinks/categories/:id', async (req, res) => {
   notifyEvent(eventId, ['drinks']);
   res.json({ ok: true });
 });
+adminOpsRouter.post('/drinks/import', async (req, res) => {
+  const { eventId, actor } = await actx(req);
+  const b = z.object({ text: z.string().min(1).max(20_000), replace: z.boolean().default(false) }).parse(req.body);
+  const parsed = parseMenuText(b.text);
+  if (!parsed.ok) throw new HttpError(400, parsed.error);
+  const cats = parsed.categories;
+  await withLock(`drinks-import:${eventId}`, async () => {
+    if (b.replace) {
+      const orders = await prisma.drinkOrder.count({ where: { eventId, drinkItemId: { not: null } } });
+      if (orders) throw new HttpError(409, `${orders} drink order(s) already placed — replacing the menu would orphan them. Add to it, or edit items one by one.`);
+    }
+    await prisma.$transaction(async (tx) => {
+      if (b.replace) await tx.drinkCategory.deleteMany({ where: { eventId } });
+      const existing = await tx.drinkCategory.findMany({ where: { eventId }, include: { _count: { select: { items: true } } } });
+      let sort = existing.reduce((m, c) => Math.max(m, c.sortOrder), 0);
+      for (const c of cats) {
+        const found = existing.find((x) => x.name.toLowerCase() === c.name.toLowerCase());
+        const cat = found ?? (await tx.drinkCategory.create({ data: { eventId, name: c.name, sortOrder: ++sort } }));
+        const start = found?._count.items ?? 0;
+        await tx.drinkMenuItem.createMany({ data: c.items.map((it, i) => ({ eventId, categoryId: cat.id, name: it.name, description: it.description, available: true, sortOrder: start + i + 1 })) });
+      }
+    });
+  });
+  const items = cats.reduce((n, c) => n + c.items.length, 0);
+  await audit(actor, eventId, 'drinks.import', 'Event', eventId, { replace: b.replace, categories: cats.length, items });
+  notifyAdmins(eventId, ['drinks', 'readiness']);
+  notifyEvent(eventId, ['drinks']);
+  res.json({ ok: true, categories: cats.length, items });
+});
+
 const itemSchema = z.object({ categoryId: z.string(), name: z.string().min(1).max(80), description: z.string().max(200).nullable().optional(), available: z.boolean().optional(), sortOrder: z.number().int().optional() });
 adminOpsRouter.post('/drinks/items', async (req, res) => {
   const { eventId, actor } = await actx(req);
