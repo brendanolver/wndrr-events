@@ -15,7 +15,7 @@ Event-day app for WNDRR team events (first: WNDRR XMAS '26, Fri 11 Dec 2026). Se
 - All timers come from server timestamps persisted in `RaceState`. Clients use `lib/clock.ts` offsets.
 - Test events (`isTest`) are fully separate rows. Reset/delete/simulate must refuse the primary/live event.
 - No demo scores or fake submissions in the live event. The secret destination stays `verified: false` until confirmed.
-- The Curious bar must not appear anywhere. No footwear/sunglasses/sunscreen reminders.
+- The Curious bar must not appear anywhere. No footwear/sunglasses/sunscreen reminders — except the yacht's no-heels rule (Brendan approved 2026-12-09).
 - Production migrations: `prisma migrate deploy` only. Never reset.
 - Never commit `.env`, `.admin-credentials` or any secret.
 

@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.0.7 — 2026-12-09
+- Yacht cruise: no heels on board — wear flats or sneakers (home-screen cruise card + schedule item for new/test events). CLAUDE.md footwear rule now allows this one note.
+
 ## v1.0.6 — 2026-12-09
 - Drinks: each team's arrival card now has **Copy team order** (that team's drinks, ready to paste to the bar) and a button that moves just that team's drinks to the next step (Sent to bar → Ready → Collected).
 
