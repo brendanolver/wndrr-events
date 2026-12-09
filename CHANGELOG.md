@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.1 — 2026-12-09
+- Drinks menu: the **Non-alcoholic** section (0% cocktails + Heaps Normal XPA) now sits straight under Cocktails (one-time reorder on boot).
+
 ## v1.1.0 — 2026-12-09
 - One-time content updates on boot (`server/contentUpdates.ts`), recorded per event in the audit log so each runs once:
   - **Belasco first-drink menu** — 37 drinks in 7 categories from the venue's Nov '26 list. Only fills an event whose menu is empty.

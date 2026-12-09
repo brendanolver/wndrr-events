@@ -18,6 +18,11 @@ Park Avenue Sour | Bacardi Carta Blanca, Italicus, Averna, demerara, lemon
 Fizz Disaronno | Disaronno, Beefeater gin, Green Chartreuse, lemon, soda
 The Amalfi Snapper | Malfy gin, tomato, Worcestershire, horseradish, lemon, herbs
 
+## Non-alcoholic
+The Bowery | 0% cocktail: Earl Grey, lapsang, verjus, Lyre's Italian Orange & Aperitif
+Melbourne Roast | 0% cocktail: Lyre's Dark Cane, cold-pressed coffee, demerara, cola
+Heaps Normal Quiet XPA | 0.5% beer
+
 ## Beer & cider
 Stone & Wood Pacific Ale | Tap, pint
 Hahn SuperDry | Tap lager, pint
@@ -51,11 +56,7 @@ Brokenwood Pinot Noir | Beechworth, VIC
 Fallen Giants Shiraz | Grampians, VIC
 Paolo Scavino Rosso | Nebbiolo blend, Piedmont, Italy
 Kendall-Jackson Cabernet Sauvignon | Napa Valley, USA
-
-## Non-alcoholic
-The Bowery | 0% cocktail: Earl Grey, lapsang, verjus, Lyre's Italian Orange & Aperitif
-Melbourne Roast | 0% cocktail: Lyre's Dark Cane, cold-pressed coffee, demerara, cola
-Heaps Normal Quiet XPA | 0.5% beer`;
+`;
 
 /** NO FILTER review agreed with Brendan on 7 Dec 2026. */
 export const QUESTION_REVIEW = {
@@ -113,6 +114,20 @@ const UPDATES: Update[] = [
       }
       const dropped = await prisma.question.updateMany({ where: { eventId, text: { in: r.drop } }, data: { active: false, approved: false, replaceable: false } });
       return { approved: approved.count, reworded, dropped: dropped.count };
+    },
+  },
+  {
+    key: 'belasco-menu-order-2026-12',
+    async run(eventId) {
+      // Non-alcoholic (0% cocktails + Heaps Normal) sits straight under Cocktails.
+      const cats = await prisma.drinkCategory.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' } });
+      const cocktails = cats.find((c) => c.name.toLowerCase() === 'cocktails');
+      const na = cats.find((c) => c.name.toLowerCase() === 'non-alcoholic');
+      if (!cocktails || !na) return null;
+      const order = cats.filter((c) => c.id !== na.id);
+      order.splice(order.indexOf(cocktails) + 1, 0, na);
+      await prisma.$transaction(order.map((c, i) => prisma.drinkCategory.update({ where: { id: c.id }, data: { sortOrder: i + 1 } })));
+      return { order: order.map((c) => c.name) };
     },
   },
 ];
