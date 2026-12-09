@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.3 — 2026-12-09
+- Drinks menu fix: the v1.1.2 move skipped the live event because its section had been renamed in Admin ("Non-alcoholic Cocktails"). The update now finds Heaps Normal in any section, moves it to **Non-alcoholic Beer** under Beer & cider, and keeps admins' section names.
+
 ## v1.1.2 — 2026-12-09
 - Drinks menu: Heaps Normal XPA moved to its own **Non-alcoholic beer** section under Beer & cider; the 0% cocktails section is now **Non-alcoholic cocktails** (one-time update on boot; the item is moved, so any order for it is kept).
 

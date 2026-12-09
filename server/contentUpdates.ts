@@ -34,7 +34,7 @@ Little Creatures Pipsqueak | Apple cider
 Hahn SuperDry Mid | Mid-strength lager
 James Boag's Premium Light | Light lager
 
-## Non-alcoholic beer
+## Non-alcoholic Beer
 Heaps Normal Quiet XPA | 0.5% beer
 
 ## Sparkling
@@ -133,25 +133,35 @@ const UPDATES: Update[] = [
     },
   },
   {
-    key: 'belasco-menu-na-beer-2026-12',
+    // v2: v1 skipped the live event because its section had been renamed in Admin ("Non-alcoholic Cocktails").
+    // Finds Heaps Normal wherever it is and keeps admins' section names.
+    key: 'belasco-menu-na-beer-v2-2026-12',
     async run(eventId) {
-      // Heaps Normal gets its own "Non-alcoholic beer" section under Beer & cider; the 0% cocktails
-      // keep theirs, renamed "Non-alcoholic cocktails". The item is moved (not recreated) so orders keep it.
       const cats = await prisma.drinkCategory.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' }, include: { items: true } });
-      const beer = cats.find((c) => c.name.toLowerCase() === 'beer & cider');
-      const na = cats.find((c) => c.name.toLowerCase() === 'non-alcoholic');
-      const heaps = na?.items.find((i) => i.name === 'Heaps Normal Quiet XPA');
-      if (!beer || !na || !heaps) return null;
+      const from = cats.find((c) => c.items.some((i) => /heaps normal/i.test(i.name)));
+      const heaps = from?.items.find((i) => /heaps normal/i.test(i.name));
+      const beer = cats.find((c) => c.name.trim().toLowerCase() === 'beer & cider');
+      if (from && /^non-alcoholic beer$/i.test(from.name.trim())) {
+        // Already moved (v1 ran here): just match the capitalisation Brendan chose on the live menu.
+        const renames: [string, string][] = [['non-alcoholic beer', 'Non-alcoholic Beer'], ['non-alcoholic cocktails', 'Non-alcoholic Cocktails']];
+        let renamed = 0;
+        for (const [lower, name] of renames) {
+          const c = cats.find((x) => x.name.trim().toLowerCase() === lower && x.name !== name);
+          if (c) { await prisma.drinkCategory.update({ where: { id: c.id }, data: { name } }); renamed++; }
+        }
+        return renamed ? { renamed } : null;
+      }
+      if (!from || !heaps || !beer) return null;
       await prisma.$transaction(async (tx) => {
-        const naBeer = await tx.drinkCategory.create({ data: { eventId, name: 'Non-alcoholic beer', sortOrder: 0 } });
+        const naBeer = cats.find((c) => /^non-alcoholic beer$/i.test(c.name.trim())) ?? (await tx.drinkCategory.create({ data: { eventId, name: 'Non-alcoholic Beer', sortOrder: 0 } }));
         await tx.drinkMenuItem.update({ where: { id: heaps.id }, data: { categoryId: naBeer.id, sortOrder: 1 } });
-        await tx.drinkCategory.update({ where: { id: na.id }, data: { name: 'Non-alcoholic cocktails' } });
-        const order = cats.map((c) => c.id);
+        if (from.name.trim().toLowerCase() === 'non-alcoholic') await tx.drinkCategory.update({ where: { id: from.id }, data: { name: 'Non-alcoholic cocktails' } });
+        const order = cats.map((c) => c.id).filter((id) => id !== naBeer.id);
         order.splice(order.indexOf(beer.id) + 1, 0, naBeer.id);
         for (const [i, id] of order.entries()) await tx.drinkCategory.update({ where: { id }, data: { sortOrder: i + 1 } });
       });
-      const after = await prisma.drinkCategory.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' } });
-      return { order: after.map((c) => c.name) };
+      const after = await prisma.drinkCategory.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' }, include: { _count: { select: { items: true } } } });
+      return { order: after.map((c) => `${c.name} (${c._count.items})`) };
     },
   },
 ];
