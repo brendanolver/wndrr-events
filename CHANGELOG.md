@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.0.8 — 2026-12-09
+- Heels note corrected: heels are only banned *inside* the boat. It now lives only in the schedule item ("No heels allowed inside the boat."); removed from the home-screen cruise card.
+
 ## v1.0.7 — 2026-12-09
 - Yacht cruise: no heels on board — wear flats or sneakers (home-screen cruise card + schedule item for new/test events). CLAUDE.md footwear rule now allows this one note.
 
