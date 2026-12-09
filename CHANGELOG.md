@@ -2,6 +2,11 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.0 — 2026-12-09
+- One-time content updates on boot (`server/contentUpdates.ts`), recorded per event in the audit log so each runs once:
+  - **Belasco first-drink menu** — 37 drinks in 7 categories from the venue's Nov '26 list. Only fills an event whose menu is empty.
+  - **NO FILTER review** — approves 7 flagged questions, rewords 2, switches off 6 (as agreed 7 Dec).
+
 ## v1.0.9 — 2026-12-09
 - Drinks: **Paste menu** on Drinks & arrivals loads a whole menu at once (`## Category` headings, one `Name | description` per line). Can add to the menu or replace it; replacing is refused once orders exist so none get orphaned.
 

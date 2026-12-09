@@ -1,0 +1,135 @@
+// One-time content updates, applied on boot. Each runs once per event (recorded in the audit log) and
+// never overwrites admin edits: the menu only fills an empty menu, and question edits only touch
+// questions whose text still matches what was reviewed.
+import { prisma } from './db';
+import { audit } from './audit';
+import { parseMenuText } from '../shared/menu';
+
+/** Belasco first-drink shortlist, from the venue's Nov '26 drinks list (by the glass / pint / bottle only). */
+export const BELASCO_FIRST_DRINK_MENU = `## Cocktails
+Fifth Avenue Vesper | Belvedere, Beefeater, Italicus, Lillet, lemon bitters
+The Tuscan, Dirty | Four Pillars Olive Leaf gin, Martini Bianco, brine
+Pearl Street Gibson | Archie Rose Signature Dry gin, Martini Bianco, pickle brine
+Uptown Lemon Drop | Absolut, St Germain, lemon, honey
+Mulberry Manhattan | Buffalo Trace, Martini Rosso, fig, orange bitters
+Midnight Roast | Wild Turkey Rye, coffee-infused Martini Rosso, Montenegro, Campari
+Sicilian Spritz | Davo Plum Aperitivo, Apollon Blood Orange, prosecco
+Park Avenue Sour | Bacardi Carta Blanca, Italicus, Averna, demerara, lemon
+Fizz Disaronno | Disaronno, Beefeater gin, Green Chartreuse, lemon, soda
+The Amalfi Snapper | Malfy gin, tomato, Worcestershire, horseradish, lemon, herbs
+
+## Beer & cider
+Stone & Wood Pacific Ale | Tap, pint
+Hahn SuperDry | Tap lager, pint
+Little Creatures Hazy IPA | Tap, pint
+Heineken | Tap lager, pint
+Peroni Red | Lager, bottle
+Kirin Ichiban | Lager, bottle
+La Sirène 'Praline' | Stout, can
+Little Creatures Pipsqueak | Apple cider
+Hahn SuperDry Mid | Mid-strength lager
+James Boag's Premium Light | Light lager
+
+## Sparkling
+Dal Zotto Pucino Prosecco | King Valley, VIC
+Moët & Chandon Brut Impérial | Champagne, France
+
+## White wine
+Leeuwin Estate Siblings Sauvignon Blanc | Margaret River, WA
+Gigi by Bandini Pinot Grigio | Friuli, Italy
+Monte Tondo Soave Classico | Soave, Italy
+In Dreams Chardonnay | Yarra Valley, VIC
+Rougeot-Dupin Chablis | Burgundy, France
+
+## Rosé
+Shadowfax Rosé | Werribee, VIC
+Whispering Angel | Provence, France
+
+## Red wine
+Silent Noise Uva di Troia | Riverland, SA, served chilled
+Brokenwood Pinot Noir | Beechworth, VIC
+Fallen Giants Shiraz | Grampians, VIC
+Paolo Scavino Rosso | Nebbiolo blend, Piedmont, Italy
+Kendall-Jackson Cabernet Sauvignon | Napa Valley, USA
+
+## Non-alcoholic
+The Bowery | 0% cocktail: Earl Grey, lapsang, verjus, Lyre's Italian Orange & Aperitif
+Melbourne Roast | 0% cocktail: Lyre's Dark Cane, cold-pressed coffee, demerara, cola
+Heaps Normal Quiet XPA | 0.5% beer`;
+
+/** NO FILTER review agreed with Brendan on 7 Dec 2026. */
+export const QUESTION_REVIEW = {
+  approve: [
+    "Who looks like they'd have the worst dating history?",
+    "Who looks like they earn the most money?",
+    "Who looks like they'd be the biggest tightarse?",
+    "Who looks like they'd spend their entire pay in one weekend?",
+    "Who looks like they'd be the biggest flirt?",
+    "Who looks like they'd exaggerate their achievements on a first date?",
+    "Who looks like they'd be the most likely to embarrass their kids?",
+  ],
+  reword: [
+    ["Who looks like they'd still live with their parents?", "Who looks like they'd still get their mum to do their washing?"],
+    ["Who looks like they'd need the most attention in a relationship?", "Who looks like they'd need the most attention?"],
+  ] as [string, string][],
+  drop: [
+    "Who looks like they'd be the most likely to marry someone for their money?",
+    "If you had to go on a date with one person from this group, who would you choose and why?",
+    "Who looks like they'd be the most likely to have a secret OnlyFans account?",
+    "Who looks like they'd be the most likely to lie about their age?",
+    "Who looks like they'd be the most likely to have a midlife crisis?",
+    "If you had to guess, which two people in this group annoy each other the most?",
+  ],
+};
+
+type Update = { key: string; run: (eventId: string) => Promise<Record<string, unknown> | null> };
+
+const UPDATES: Update[] = [
+  {
+    key: 'belasco-menu-2026-12',
+    async run(eventId) {
+      if (await prisma.drinkMenuItem.count({ where: { eventId } })) return null; // admins already entered a menu
+      const parsed = parseMenuText(BELASCO_FIRST_DRINK_MENU);
+      if (!parsed.ok) throw new Error(parsed.error);
+      await prisma.$transaction(async (tx) => {
+        await tx.drinkCategory.deleteMany({ where: { eventId } }); // empty categories only (no items exist)
+        let sort = 0;
+        for (const c of parsed.categories) {
+          const cat = await tx.drinkCategory.create({ data: { eventId, name: c.name, sortOrder: ++sort } });
+          await tx.drinkMenuItem.createMany({ data: c.items.map((it, i) => ({ eventId, categoryId: cat.id, name: it.name, description: it.description, available: true, sortOrder: i + 1 })) });
+        }
+      });
+      return { categories: parsed.categories.length, items: parsed.categories.reduce((n, c) => n + c.items.length, 0) };
+    },
+  },
+  {
+    key: 'no-filter-review-2026-12',
+    async run(eventId) {
+      const r = QUESTION_REVIEW;
+      const approved = await prisma.question.updateMany({ where: { eventId, text: { in: r.approve } }, data: { active: true, approved: true } });
+      let reworded = 0;
+      for (const [from, to] of r.reword) {
+        reworded += (await prisma.question.updateMany({ where: { eventId, text: from }, data: { text: to, active: true, flagged: false, flagReason: null, approved: false } })).count;
+      }
+      const dropped = await prisma.question.updateMany({ where: { eventId, text: { in: r.drop } }, data: { active: false, approved: false, replaceable: false } });
+      return { approved: approved.count, reworded, dropped: dropped.count };
+    },
+  },
+];
+
+export async function applyContentUpdates() {
+  const events = await prisma.event.findMany({ select: { id: true, slug: true } });
+  for (const u of UPDATES) {
+    for (const e of events) {
+      const done = await prisma.auditLog.findFirst({ where: { eventId: e.id, action: 'content.update', entityId: u.key } });
+      if (done) continue;
+      try {
+        const result = await u.run(e.id);
+        await audit(null, e.id, 'content.update', 'ContentUpdate', u.key, result ?? { skipped: 'already had content' });
+        console.log(`[content] ${u.key} → ${e.slug}: ${JSON.stringify(result ?? { skipped: true })}`);
+      } catch (err) {
+        console.error(`[content] ${u.key} failed for ${e.slug}`, err);
+      }
+    }
+  }
+}

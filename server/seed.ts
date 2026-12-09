@@ -3,6 +3,7 @@ import { prisma } from './db';
 import { env } from './env';
 import { hashPassword, randomToken, verifyPassword } from './crypto';
 import { issueInvitation } from './auth';
+import { applyContentUpdates } from './contentUpdates';
 import {
   CHALLENGES, CRITERIA, DEFAULT_SECRET, DEFAULT_SETTINGS, DRINK_CATEGORIES, EVENT_NAME, EVENT_SLUG,
   EVENT_STARTS_AT, ITINERARY, QUESTIONS, ROTATION, TEAMS, mel,
@@ -145,4 +146,5 @@ export async function ensureSeed() {
     const e = await createSeedEvent({ slug: EVENT_SLUG, name: EVENT_NAME, isTest: false, isPrimary: true });
     console.log(`[seed] created primary event ${e.slug}`);
   }
+  await applyContentUpdates();
 }
