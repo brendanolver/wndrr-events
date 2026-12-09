@@ -18,10 +18,9 @@ Park Avenue Sour | Bacardi Carta Blanca, Italicus, Averna, demerara, lemon
 Fizz Disaronno | Disaronno, Beefeater gin, Green Chartreuse, lemon, soda
 The Amalfi Snapper | Malfy gin, tomato, Worcestershire, horseradish, lemon, herbs
 
-## Non-alcoholic
+## Non-alcoholic cocktails
 The Bowery | 0% cocktail: Earl Grey, lapsang, verjus, Lyre's Italian Orange & Aperitif
 Melbourne Roast | 0% cocktail: Lyre's Dark Cane, cold-pressed coffee, demerara, cola
-Heaps Normal Quiet XPA | 0.5% beer
 
 ## Beer & cider
 Stone & Wood Pacific Ale | Tap, pint
@@ -34,6 +33,9 @@ La Sirène 'Praline' | Stout, can
 Little Creatures Pipsqueak | Apple cider
 Hahn SuperDry Mid | Mid-strength lager
 James Boag's Premium Light | Light lager
+
+## Non-alcoholic beer
+Heaps Normal Quiet XPA | 0.5% beer
 
 ## Sparkling
 Dal Zotto Pucino Prosecco | King Valley, VIC
@@ -128,6 +130,28 @@ const UPDATES: Update[] = [
       order.splice(order.indexOf(cocktails) + 1, 0, na);
       await prisma.$transaction(order.map((c, i) => prisma.drinkCategory.update({ where: { id: c.id }, data: { sortOrder: i + 1 } })));
       return { order: order.map((c) => c.name) };
+    },
+  },
+  {
+    key: 'belasco-menu-na-beer-2026-12',
+    async run(eventId) {
+      // Heaps Normal gets its own "Non-alcoholic beer" section under Beer & cider; the 0% cocktails
+      // keep theirs, renamed "Non-alcoholic cocktails". The item is moved (not recreated) so orders keep it.
+      const cats = await prisma.drinkCategory.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' }, include: { items: true } });
+      const beer = cats.find((c) => c.name.toLowerCase() === 'beer & cider');
+      const na = cats.find((c) => c.name.toLowerCase() === 'non-alcoholic');
+      const heaps = na?.items.find((i) => i.name === 'Heaps Normal Quiet XPA');
+      if (!beer || !na || !heaps) return null;
+      await prisma.$transaction(async (tx) => {
+        const naBeer = await tx.drinkCategory.create({ data: { eventId, name: 'Non-alcoholic beer', sortOrder: 0 } });
+        await tx.drinkMenuItem.update({ where: { id: heaps.id }, data: { categoryId: naBeer.id, sortOrder: 1 } });
+        await tx.drinkCategory.update({ where: { id: na.id }, data: { name: 'Non-alcoholic cocktails' } });
+        const order = cats.map((c) => c.id);
+        order.splice(order.indexOf(beer.id) + 1, 0, naBeer.id);
+        for (const [i, id] of order.entries()) await tx.drinkCategory.update({ where: { id }, data: { sortOrder: i + 1 } });
+      });
+      const after = await prisma.drinkCategory.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' } });
+      return { order: after.map((c) => c.name) };
     },
   },
 ];
