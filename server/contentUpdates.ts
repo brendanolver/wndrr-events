@@ -3,6 +3,7 @@
 // questions whose text still matches what was reviewed.
 import { prisma } from './db';
 import { audit } from './audit';
+import { settingsOf, updateSettings } from './eventService';
 import { parseMenuText } from '../shared/menu';
 
 /** Belasco first-drink shortlist, from the venue's Nov '26 drinks list (by the glass / pint / bottle only). */
@@ -162,6 +163,33 @@ const UPDATES: Update[] = [
       });
       const after = await prisma.drinkCategory.findMany({ where: { eventId }, orderBy: { sortOrder: 'asc' }, include: { _count: { select: { items: true } } } });
       return { order: after.map((c) => `${c.name} (${c._count.items})`) };
+    },
+  },
+  {
+    // Dry run 10 Dec: Recreate the Campaign doesn't need the Instagram link — just the screenshot + recreation.
+    key: 'campaign-no-link-2026-12',
+    async run(eventId) {
+      const c = await prisma.challenge.findFirst({ where: { eventId, code: 'M03' } });
+      const slots = (c?.slots ?? []) as { key: string }[];
+      if (!c || !slots.some((x) => x.key === 'instagram_url')) return null;
+      const left = slots.filter((x) => x.key !== 'instagram_url');
+      const requirements = ((c.requirements ?? []) as string[]).filter((r) => !/link to the original/i.test(r));
+      await prisma.challenge.update({
+        where: { id: c.id },
+        data: { slots: left as never, requirements: requirements as never, submissionLabel: c.submissionLabel === 'Link + 2 photos' ? '2 photos' : c.submissionLabel },
+      });
+      return { slots: left.map((x) => x.key), requirements: requirements.length };
+    },
+  },
+  {
+    // Dry run 10 Dec: no in-between (transition) rounds — the next challenge starts as soon as a round ends.
+    key: 'no-transition-2026-12',
+    async run(eventId) {
+      const e = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
+      const was = settingsOf(e).race.transitionMinutes;
+      if (!was) return null;
+      await updateSettings(eventId, { race: { transitionMinutes: 0 } });
+      return { transitionMinutes: { from: was, to: 0 } };
     },
   },
 ];

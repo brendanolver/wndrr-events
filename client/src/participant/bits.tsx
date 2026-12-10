@@ -50,12 +50,28 @@ export function raceRemaining(race: RacePublicState, now: number): number | null
 }
 
 /** Persistent, server-synced race clock. */
-export function RaceClock({ race, warningMinutes = 3, compact }: { race: RacePublicState; warningMinutes?: number; compact?: boolean }) {
+export function RaceClock({ race, warningMinutes = 3, compact, ownPace }: {
+  race: RacePublicState; warningMinutes?: number; compact?: boolean;
+  /** The team started this challenge early, so it runs on its own deadline rather than the round clock. */
+  ownPace?: { round: number; deadlineAt: string } | null;
+}) {
   const now = useNow(500);
-  const rem = raceRemaining(race, now);
+  const rem = ownPace && race.status === 'ACTIVE' ? Math.max(0, Date.parse(ownPace.deadlineAt) - now) : raceRemaining(race, now);
   if (race.status === 'NOT_STARTED') return null;
   if (race.status === 'ENDED') {
     return <div className="rounded-2xl border border-gold/40 bg-gold/10 px-4 py-3 text-center font-bold text-gold">RACE COMPLETE</div>;
+  }
+  if (ownPace && race.status === 'ACTIVE') {
+    const warnOwn = rem !== null && rem <= warningMinutes * 60_000;
+    return (
+      <div className={cx('flex items-center justify-between rounded-2xl border px-4', compact ? 'py-2' : 'py-3', warnOwn ? 'border-bad/60 bg-bad/15' : 'border-gold/40 bg-gold/10')}>
+        <div>
+          <div className={cx('text-[11px] font-black uppercase tracking-[0.18em]', warnOwn ? 'text-bad' : 'text-gold')}>ROUND {ownPace.round} OF {race.rounds} · AHEAD</div>
+          {!compact && <div className="text-xs text-mute">Your own clock — you started early</div>}
+        </div>
+        <div className={cx('display tabular', compact ? 'text-2xl' : 'text-4xl', warnOwn && 'text-bad')} aria-live="off">{fmtDuration(rem ?? 0)}</div>
+      </div>
+    );
   }
   const transition = race.phase === 'TRANSITION';
   const warn = rem !== null && rem <= warningMinutes * 60_000 && !transition;

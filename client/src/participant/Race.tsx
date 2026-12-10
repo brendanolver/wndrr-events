@@ -7,6 +7,7 @@ import { Button, Card, Confirm, Empty, ErrorNote, Loading, Pill, ProgressBar, Se
 import { MediaView } from '../components/media';
 import { post } from '../lib/api';
 import { cx, fmtTime } from '../lib/format';
+import { useNow } from '../lib/clock';
 import { useRace, useTracker, type ChallengeCard, type MainItem, type PState, type RaceView, type SubmissionView } from './data';
 import { PageHeader, RaceClock } from './bits';
 import { SubmissionForm } from './SubmissionForm';
@@ -73,7 +74,7 @@ export function RacePage({ st }: { st: PState }) {
     <div>
       <PageHeader eyebrow={`Team ${st.team.name}`} title="The Race" />
       <div className="sticky top-0 z-30 space-y-3 bg-ink/90 px-5 pb-3 pt-1 backdrop-blur-xl safe-top">
-        <RaceClock race={r.race} warningMinutes={st.event.race.warningMinutes} />
+        <RaceClock race={r.race} warningMinutes={st.event.race.warningMinutes} ownPace={ownPace(r)} />
         <div className="grid grid-cols-3 rounded-full bg-ink-2 p-1 text-xs font-bold uppercase tracking-[0.14em]">
           {(['main', 'bonus', 'tracker'] as Tab[]).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={cx('relative rounded-full py-2.5 uppercase', tab === t ? 'text-ink' : 'text-mute')}>
@@ -93,6 +94,7 @@ export function RacePage({ st }: { st: PState }) {
               <span className="text-mute">Main challenges</span>
               <span className="text-gold">{mainDone} of {r.main.length} submitted</span>
             </div>
+            <StartNextEarly r={r} isCaptain={st.me.isCaptain} />
             {r.main.map((m) => <MainCard key={m.assignmentId} m={m} onOpen={() => m.challenge && setParams({ tab: 'main', c: m.challenge.id })} />)}
           </div>
         )}
@@ -134,6 +136,68 @@ export function RacePage({ st }: { st: PState }) {
   );
 }
 
+/** Race clock for other screens (Home): follows the team's own clock when it is ahead. */
+export function LiveRaceClock({ st }: { st: PState }) {
+  const race = useRace();
+  return <RaceClock race={race.data?.race ?? st.race} warningMinutes={st.event.race.warningMinutes} ownPace={race.data && st.team ? ownPace(race.data) : null} />;
+}
+
+/** The team's live challenge, when it started early and runs ahead of the shared round clock. */
+function ownPace(r: RaceView) {
+  const live = r.main.find((m) => m.status === 'ACTIVE' && m.deadlineAt);
+  if (!live || !live.deadlineAt) return null;
+  const ahead = live.round > r.race.round || (live.round === r.race.round && r.race.phase !== 'CHALLENGE');
+  return ahead ? { round: live.round, deadlineAt: live.deadlineAt } : null;
+}
+
+/** Finished early? The next challenge can start now instead of waiting for the round clock. */
+export function nextEarly(r: RaceView, now: number) {
+  if (r.race.status !== 'ACTIVE') return null;
+  const started = r.main.filter((m) => m.status !== 'LOCKED');
+  const current = started[started.length - 1];
+  const next = r.main.find((m) => m.status === 'LOCKED');
+  if (!current || !next || next.round !== current.round + 1) return null;
+  const ownTimeUp = current.status === 'ACTIVE' && current.deadlineAt !== null && Date.parse(current.deadlineAt) <= now;
+  if (current.status === 'ACTIVE' && !ownTimeUp) return null;
+  return next;
+}
+
+function StartNextEarly({ r, isCaptain }: { r: RaceView; isCaptain: boolean }) {
+  const qc = useQueryClient();
+  const now = useNow(1000);
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const next = nextEarly(r, now);
+  if (!next) return null;
+  const go = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await post('/api/p/race/next');
+      await qc.invalidateQueries({ queryKey: ['p'] });
+      setAsk(false);
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="border-gold/50 bg-gold/10">
+      <div className="eyebrow !text-gold">Finished early?</div>
+      <div className="display mt-1 text-2xl leading-none">Round {next.round} is ready</div>
+      <p className="mt-2 text-sm text-mute">No need to wait for the clock. Start your next challenge now and you get the full {r.race.challengeMinutes} minutes for it.</p>
+      {isCaptain
+        ? <Button className="mt-3 w-full" onClick={() => setAsk(true)}>Start round {next.round} now</Button>
+        : <div className="mt-3 text-sm font-semibold text-gold">Your captain can start it now.</div>}
+      <Confirm open={ask} title={`Start round ${next.round} now?`} body="Your next challenge unlocks straight away and its timer starts. This can’t be undone." confirmLabel="Start it" busy={busy} onConfirm={go} onClose={() => setAsk(false)}>
+        <ErrorNote error={err} />
+      </Confirm>
+    </Card>
+  );
+}
+
 function Briefing({ st }: { st: PState }) {
   const e = st.event;
   return (
@@ -142,8 +206,8 @@ function Briefing({ st }: { st: PState }) {
       <div className="display mt-2 text-3xl">Ready, set…</div>
       <ul className="mt-4 space-y-2 text-sm">
         <li>• {e.race.rounds} main challenges, one at a time, in your team’s order.</li>
-        <li>• {e.race.challengeMinutes} minutes per challenge, then {e.race.transitionMinutes} minutes to move.</li>
-        <li>• Next challenge unlocks automatically — no peeking ahead.</li>
+        <li>• {e.race.challengeMinutes} minutes per challenge{e.race.transitionMinutes > 0 ? `, then ${e.race.transitionMinutes} minutes to move` : ', back to back — the next one starts as soon as the round ends'}.</li>
+        <li>• Next challenge unlocks automatically when the round ends — or finish early and your captain can start it straight away.</li>
         <li>• Bonus challenges are open the whole race, in any order.</li>
         <li>• Only your captain can submit. Everyone else: create, film, perform.</li>
         <li>• Points stay secret until lunch.</li>
@@ -185,7 +249,7 @@ function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack }: {
   const [editing, setEditing] = useState(false);
   const isCaptain = st.me.isCaptain;
   const latest = main?.submission ?? bonusSubs?.[0] ?? null;
-  const open = main ? main.status === 'ACTIVE' || (main.status === 'SUBMITTED' && race.race.round === main.round && race.race.phase === 'CHALLENGE') : race.bonusOpen;
+  const open = main ? main.status === 'ACTIVE' || (main.status === 'SUBMITTED' && race.race.status !== 'ENDED' && main.deadlineAt !== null && Date.parse(main.deadlineAt) > Date.now()) : race.bonusOpen;
   const bonusLocked = !main && latest?.status === 'APPROVED' && challenge.scoring !== 'STREET_SMART';
   const canSubmit = isCaptain && open && !bonusLocked;
   const showForm = canSubmit && (!latest || editing || latest.status === 'REJECTED' || latest.status === 'RESUBMIT' || (!main && challenge.scoring === 'STREET_SMART' && editing));
@@ -195,7 +259,7 @@ function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack }: {
     <div className="pb-6">
       <div className="sticky top-0 z-30 flex items-center gap-3 bg-ink/90 px-5 py-3 backdrop-blur-xl safe-top">
         <button onClick={onBack} className="grid h-10 w-10 place-items-center rounded-full bg-white/10" aria-label="Back">←</button>
-        <div className="min-w-0 flex-1"><RaceClock race={race.race} compact warningMinutes={st.event.race.warningMinutes} /></div>
+        <div className="min-w-0 flex-1"><RaceClock race={race.race} compact warningMinutes={st.event.race.warningMinutes} ownPace={ownPace(race)} /></div>
       </div>
       <div className="space-y-5 px-5 pt-3">
         <div>

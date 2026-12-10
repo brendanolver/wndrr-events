@@ -141,6 +141,12 @@ export function endRace(eventId: string, actor: Actor) {
   return withLock(`race:${eventId}`, () => finishRaceLocked(eventId, actor, 'Hard cutoff by admin'));
 }
 
+async function shiftEarlyDeadlines(eventId: string, round: number, ms: number) {
+  if (ms <= 0) return;
+  const early = await prisma.teamChallengeAssignment.findMany({ where: { eventId, round: { gt: round }, status: 'ACTIVE', deadlineAt: { not: null } } });
+  for (const a of early) await prisma.teamChallengeAssignment.update({ where: { id: a.id }, data: { deadlineAt: new Date(a.deadlineAt!.getTime() + ms) } });
+}
+
 export async function pauseRace(eventId: string, actor: Actor) {
   return withLock(`race:${eventId}`, async () => {
     const race = await ensureRaceRow(eventId);
@@ -161,6 +167,9 @@ export async function resumeRace(eventId: string, actor: Actor) {
     if (race.phase === 'CHALLENGE') {
       await prisma.teamChallengeAssignment.updateMany({ where: { eventId, round: race.round, status: 'ACTIVE' }, data: { deadlineAt: endsAt } });
     }
+    // Challenges started early (ahead of the round clock) run on their own deadline: add the paused time.
+    const pausedAt = race.phaseEndsAt ? race.phaseEndsAt.getTime() - (race.pausedRemainingMs ?? 0) : null;
+    if (pausedAt) await shiftEarlyDeadlines(eventId, race.round, Date.now() - pausedAt);
     await audit(actor, eventId, 'race.resume', 'RaceState', eventId);
     broadcastRace(eventId);
   });
@@ -178,9 +187,38 @@ export async function extendPhase(eventId: string, actor: Actor, minutes: number
       if (race.phase === 'CHALLENGE') {
         await prisma.teamChallengeAssignment.updateMany({ where: { eventId, round: race.round, status: 'ACTIVE' }, data: { deadlineAt: endsAt } });
       }
+      // Not applied to challenges a team started early: their own deadline must stay inside their round.
     } else throw new HttpError(409, 'Race is not running.');
     await audit(actor, eventId, 'race.extend', 'RaceState', eventId, { minutes });
     broadcastRace(eventId);
+  });
+}
+
+/**
+ * A team that has finished its current main challenge (submitted, or its own time is up) can start its
+ * next one straight away instead of waiting for the round clock. The early challenge gets a full
+ * challengeMinutes from now on its own deadline; the shared round clock carries on for everyone else.
+ */
+export async function startNextEarly(eventId: string, teamId: string, actor: Actor) {
+  return withLock(`race:${eventId}`, async () => {
+    const race = await ensureRaceRow(eventId);
+    if (race.status !== 'ACTIVE') throw new HttpError(409, race.status === 'PAUSED' ? 'The race is paused — wait for Brendan or Lucy to resume it.' : 'The race isn’t running.');
+    const s = settingsOf(await loadEvent(eventId));
+    const list = await prisma.teamChallengeAssignment.findMany({ where: { teamId }, orderBy: { round: 'asc' }, include: { challenge: true } });
+    const current = [...list].reverse().find((a) => a.status !== 'LOCKED');
+    const next = list.find((a) => a.status === 'LOCKED' && a.round <= s.race.rounds);
+    if (!current || !next) throw new HttpError(409, 'There’s no next challenge to start.');
+    if (next.round !== current.round + 1) throw new HttpError(409, 'Finish your current challenge first.');
+    const now = new Date();
+    const ownTimeUp = current.status === 'ACTIVE' && current.deadlineAt !== null && current.deadlineAt.getTime() <= now.getTime();
+    if (current.status === 'ACTIVE' && !ownTimeUp) throw new HttpError(409, 'Submit your current challenge first.');
+    const deadlineAt = new Date(now.getTime() + s.race.challengeMinutes * 60_000);
+    const updated = await prisma.teamChallengeAssignment.updateMany({ where: { id: next.id, status: 'LOCKED' }, data: { status: 'ACTIVE', unlockedAt: now, deadlineAt } });
+    if (!updated.count) throw new HttpError(409, 'That challenge has already started.');
+    await audit(actor, eventId, 'race.next_early', 'TeamChallengeAssignment', next.id, { round: next.round, challenge: next.challenge.title, raceRound: race.round, phase: race.phase });
+    notifyEvent(eventId, ['race', 'tracker', 'state']);
+    notifyAdmins(eventId, ['admin', 'race-admin', 'alerts']);
+    return { round: next.round, deadlineAt };
   });
 }
 

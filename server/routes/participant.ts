@@ -5,7 +5,7 @@ import { prisma } from '../db';
 import { HttpError, requireParticipant } from '../auth';
 import { loadEvent, settingsOf, withLock } from '../eventService';
 import { signedMediaUrl } from '../crypto';
-import { racePublic } from '../race';
+import { racePublic, startNextEarly } from '../race';
 import { destinationView, itineraryView, publicEventInfo, raceView, teamCards, teamsRevealed, tracker } from '../views';
 import { finalizeSubmission, startSubmission } from '../submissions';
 import { replaceQuestion } from '../questionsService';
@@ -110,6 +110,14 @@ participantRouter.post('/team/captain', async (req, res) => {
   notifyTeam(teamId, ['team', 'state', 'race']);
   notifyAdmins(e.id, ['admin', 'teams']);
   res.json({ ok: true });
+});
+
+participantRouter.post('/race/next', async (req, res) => {
+  const { e, p, teamId, actor } = await ctx(req);
+  if (!teamId) throw new HttpError(409, 'Teams have not been revealed yet.');
+  const team = await prisma.team.findUnique({ where: { id: teamId } });
+  if (team?.captainId !== p.id) throw new HttpError(403, 'Only your captain can start the next challenge.');
+  res.json(await startNextEarly(e.id, teamId, actor));
 });
 
 participantRouter.post('/submissions/start', async (req, res) => {

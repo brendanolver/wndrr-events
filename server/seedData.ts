@@ -44,7 +44,7 @@ export const DEFAULT_SETTINGS: EventSettings = {
   race: {
     rounds: 4,
     challengeMinutes: 15,
-    transitionMinutes: 5,
+    transitionMinutes: 0, // dry run 10 Dec: no in-between rounds — next challenge starts straight away
     uploadGraceMinutes: 3,
     warningMinutes: 2,
     scheduledStartLabel: '11:00am',
@@ -183,17 +183,15 @@ export const CHALLENGES: ChallengeSeed[] = [
     description: 'Recreate an @wndrr campaign post.',
     instructions: 'Head to the official @wndrr Instagram page and find a campaign post to recreate with your team.\n\nMatch the poses, facial expressions, positioning and overall vibe of the original image as closely as possible.\n\nGet creative with your surroundings and available props.\n\nFind it. Recreate it. Make it your own.',
     requirements: [
-      'Submit a link to the original @wndrr Instagram post.',
       'Upload a screenshot of the original campaign image (for carousels or reels, the exact image or frame).',
       'Upload your team’s recreated photo, taken during the challenge.',
       'All five team members must participate.',
     ],
     slots: [
-      { key: 'instagram_url', label: 'Link to the original @wndrr post', kind: 'url', required: true, validate: 'instagram', help: 'Paste the instagram.com/p/… or /reel/… link' },
       { key: 'original', label: 'Screenshot of the original', kind: 'image', required: true },
       { key: 'recreation', label: 'Your recreation', kind: 'image', required: true },
     ],
-    points: 100, scoring: 'JUDGED', submissionLabel: 'Link + 2 photos',
+    points: 100, scoring: 'JUDGED', submissionLabel: '2 photos',
     externalLink: 'https://www.instagram.com/wndrr/', externalLinkLabel: 'Explore @wndrr',
   },
   {

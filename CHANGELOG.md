@@ -2,6 +2,11 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.4 — 2026-12-10 (dry-run fixes)
+- **Finish early, start early:** once a team has submitted its current main challenge, the captain can start the next one straight away (“Finished early? Round N is ready”). It gets the full challenge time on its own clock, shown as “ROUND N OF 4 · AHEAD”. Pausing the race adds the paused time to it; extending the round doesn't (it stays inside its round). Endpoint: `POST /api/p/race/next` (captain only).
+- **No in-between rounds:** transition time set to 0 for live and test events, so the next challenge starts as soon as a round ends.
+- **Recreate the Campaign:** no Instagram link needed, just the screenshot of the original post plus the team's recreation.
+
 ## v1.1.3 — 2026-12-09
 - Drinks menu fix: the v1.1.2 move skipped the live event because its section had been renamed in Admin ("Non-alcoholic Cocktails"). The update now finds Heaps Normal in any section, moves it to **Non-alcoholic Beer** under Beer & cider, and keeps admins' section names.
 

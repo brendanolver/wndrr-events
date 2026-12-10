@@ -5,7 +5,8 @@ import { Card, Pill, SectionTitle } from '../components/ui';
 import { fmtAgo, fmtTime } from '../lib/format';
 import { useNow } from '../lib/clock';
 import { useHome, type PState } from './data';
-import { Countdown, DirectionsButton, Hero, RaceClock } from './bits';
+import { Countdown, DirectionsButton, Hero } from './bits';
+import { LiveRaceClock } from './Race';
 
 export function Home({ st }: { st: PState }) {
   const home = useHome();
@@ -141,7 +142,7 @@ function NextUp({ st }: { st: PState }) {
     return card('The Amazing Race', 'Briefing time.', `${e.race.rounds} challenges · ${e.race.challengeMinutes} minutes each · plus bonus points all race long.`, '/race', 'Open the race');
   }
   if (st.race.status === 'ACTIVE' || st.race.status === 'PAUSED') {
-    return card('Race live', 'Go go go.', undefined, '/race', 'Open challenges', <RaceClock race={st.race} warningMinutes={e.race.warningMinutes} />);
+    return card('Race live', 'Go go go.', undefined, '/race', 'Open challenges', <LiveRaceClock st={st} />);
   }
   if (!stageAtLeast(s, 'LUNCH_PRESENTATION')) {
     if (team.destinationUnlocked) {
