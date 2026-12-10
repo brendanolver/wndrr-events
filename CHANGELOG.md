@@ -2,6 +2,10 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.8 — 2026-12-10
+- **Yacht address:** 88 NewQuay Promenade, Docklands VIC 3008 (confirmed by Brendan from the booking), replacing 131 Harbour Esplanade. Updates the depart / boarding / cruise itinerary items and their directions links on live and rehearsal events on boot (`yacht-address-88-newquay-2026-12`), the seed, and the Home "All aboard" card.
+- **Note on v1.1.7:** `finishBy: '12:30'` is also in the default settings, so every event switched to the one-clock race as soon as v1.1.7 deployed (the live event's boot update logged "skipped" because the default already applied). A rehearsal race that was running in rounds at that moment ends at the end of its current round. Reset and restart the rehearsal race to test the new clock.
+
 ## v1.1.7 — 2026-12-10
 - **One race clock to 12:30pm.** New setting `race.finishBy` ('12:30'; blank = the old timed rounds). The race runs on a single clock to the finish time: no per-challenge limit, and submitting a main challenge unlocks the team's next one straight away. At the finish time everything still live closes and the race ends. Pause and Extend move the finish for everyone; Advance phase is hidden/refused; changing the finish time while the race runs is refused (use Extend). If 12:30 is less than 10 minutes away when the race starts (e.g. an afternoon rehearsal), the clock runs for rounds × challenge minutes instead. Phones show "FINISH BY 12:30PM · Time left for all challenges"; briefing and Home text updated; Settings has a "Finish by" field. Applied on boot to live and rehearsal events whose race isn't running (`race-finish-by-1230-2026-12`; a running race is left alone and retried on the next boot).
 - **Finished — time for drinks** card at the bottom of the bonus challenges: once all main challenges are done, "Finished now — drinks menu" reveals the secret destination and the drink order (same as the Drinks menu button).

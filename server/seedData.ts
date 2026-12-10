@@ -98,7 +98,9 @@ interface ItinSeed {
 }
 
 const HQ = { locationName: 'WNDRR HQ', address: '115A Ferrars Street, Southbank VIC 3006', directionsUrl: maps('115A Ferrars Street, Southbank VIC 3006') };
-const YACHT = { locationName: 'Queen Royal Yacht Charter', address: '131 Harbour Esplanade, Docklands VIC', directionsUrl: maps('131 Harbour Esplanade, Docklands VIC') };
+// Boarding address confirmed by Brendan from the booking, 10 Dec 2026.
+export const YACHT_ADDRESS = '88 NewQuay Promenade, Docklands VIC 3008';
+const YACHT = { locationName: 'Queen Royal Yacht Charter', address: YACHT_ADDRESS, directionsUrl: maps(YACHT_ADDRESS) };
 const SECRET = { locationName: 'Belasco — upstairs at W Melbourne', address: '408 Flinders Lane, Melbourne VIC 3000', directionsUrl: DEFAULT_SECRET.directionsUrl, isSecret: true };
 
 export const ITINERARY: ItinSeed[] = [

@@ -5,7 +5,7 @@ import { prisma } from './db';
 import { audit } from './audit';
 import { settingsOf, updateSettings } from './eventService';
 import { parseMenuText } from '../shared/menu';
-import { NO_FILTER_SLOTS } from './seedData';
+import { NO_FILTER_SLOTS, YACHT_ADDRESS } from './seedData';
 
 /** Belasco first-drink shortlist, from the venue's Nov '26 drinks list (by the glass / pint / bottle only). */
 export const BELASCO_FIRST_DRINK_MENU = `## Cocktails
@@ -207,7 +207,8 @@ const UPDATES: Update[] = [
   },
   {
     // Dry run 10 Dec: one race clock for all challenges, counting down to 12:30pm (no per-challenge limit).
-    // Never switch a race that is already running — that event retries on the next boot.
+    // Pins the value on the event. (The default settings also carry finishBy '12:30', so events without their own value already use it.)
+    // Never written while a race is running — that event retries on the next boot.
     key: 'race-finish-by-1230-2026-12',
     async run(eventId) {
       const race = await prisma.raceState.findUnique({ where: { eventId } });
@@ -216,6 +217,19 @@ const UPDATES: Update[] = [
       if (settingsOf(e).race.finishBy) return null;
       await updateSettings(eventId, { race: { finishBy: '12:30' } });
       return { finishBy: '12:30' };
+    },
+  },
+  {
+    // Yacht boarding address confirmed by Brendan from the booking (10 Dec): 88 NewQuay Promenade, Docklands.
+    // Updates every itinerary item at the Queen Royal (or still on the old Harbour Esplanade address).
+    key: 'yacht-address-88-newquay-2026-12',
+    async run(eventId) {
+      const items = await prisma.itineraryItem.findMany({ where: { eventId, OR: [{ locationName: { contains: 'Queen Royal', mode: 'insensitive' } }, { address: { contains: 'Harbour Esplanade', mode: 'insensitive' } }] } });
+      const todo = items.filter((i) => i.address !== YACHT_ADDRESS);
+      if (!todo.length) return null;
+      const directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(YACHT_ADDRESS)}`;
+      await prisma.itineraryItem.updateMany({ where: { id: { in: todo.map((i) => i.id) } }, data: { address: YACHT_ADDRESS, directionsUrl } });
+      return { items: todo.map((i) => `${i.title} (was: ${i.address ?? 'no address'})`) };
     },
   },
 ];

@@ -152,6 +152,6 @@ function NextUp({ st }: { st: PState }) {
   }
   if (!e.resultsRevealed) return card('Lunch', 'Eyes on the screen.', 'Every team’s work gets shown before the winner is crowned.');
   if (!stageAtLeast(s, 'YACHT_CRUISE')) return card('Results', 'The champion is crowned.', undefined, '/results', 'See results');
-  if (s === 'YACHT_CRUISE') return card('Next stop', 'All aboard.', 'Queen Royal Yacht Charter — 131 Harbour Esplanade, Docklands. DJ Gaz Kempster is on board.', '/schedule', 'Schedule');
+  if (s === 'YACHT_CRUISE') return card('Next stop', 'All aboard.', 'Queen Royal Yacht Charter — 88 NewQuay Promenade, Docklands. DJ Gaz Kempster is on board.', '/schedule', 'Schedule');
   return card('That’s a wrap', 'What a day.', 'Relive it in the gallery.', '/gallery', 'Open gallery');
 }
