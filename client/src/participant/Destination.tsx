@@ -116,6 +116,7 @@ export function DestinationPage({ st }: { st: PState }) {
                 <Card className="border-gold/40 bg-gradient-to-br from-ink-2 to-[#1d1a14]">
                   <div className="eyebrow !text-gold">{d.drinksInfo ? 'First round' : 'Drinks'}</div>
                   <div className="display mt-1 text-2xl">{st.drinks.ordered ? 'Your drink is ordered ✓' : 'Pre-order your first drink →'}</div>
+                  <div className="mt-1 text-sm font-semibold text-gold">Everyone orders their own drink on their own phone.</div>
                   {d.drinksInfo && <div className="mt-1 text-sm text-mute">{d.drinksInfo}</div>}
                 </Card>
               </Link>

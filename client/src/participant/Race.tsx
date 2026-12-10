@@ -63,6 +63,7 @@ export function RacePage({ st }: { st: PState }) {
           bonusSubs={bonus?.submissions}
           onBack={() => setParams({ tab: main ? 'main' : 'bonus' }, { replace: true })}
           onOpen={(id) => { setParams({ tab: 'main', c: id }); window.scrollTo({ top: 0 }); }}
+          onOpenBonus={(id) => { setParams({ tab: 'bonus', c: id }); window.scrollTo({ top: 0 }); }}
           onBonus={() => { setParams({ tab: 'bonus' }); window.scrollTo({ top: 0 }); }}
         />
       );
@@ -251,12 +252,45 @@ function FinishedDrinks({ st, r }: { st: PState; r: RaceView }) {
       {mainsDone ? (
         <>
           <Button size="lg" className="mt-3 w-full" loading={revealing} onClick={drinks}>Finished now — drinks menu</Button>
-          {!st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Tapping this reveals your secret destination.</div>}
+          <div className="mt-2 text-xs text-mute">{st.team?.destinationUnlocked ? '' : 'Tapping this reveals your secret destination. '}Everyone orders their own drink on their own phone.</div>
           <ErrorNote error={revealErr} />
         </>
       ) : (
         <div className="mt-2 text-sm text-mute">Finish all {r.main.length} main challenges first, then this unlocks your secret destination and drinks.</div>
       )}
+    </Card>
+  );
+}
+
+const BONUS_DONE = ['SUBMITTED', 'APPROVED'];
+
+/** Bottom of every bonus challenge: on to the next bonus, or finish up and order drinks. */
+function BonusNext({ st, r, challengeId, onOpen, onOpenMain }: { st: PState; r: RaceView; challengeId: string; onOpen: (challengeId: string) => void; onOpenMain: (challengeId: string) => void }) {
+  const { drinks, revealing, revealErr } = useFinishDrinks(st);
+  if (r.race.status === 'NOT_STARTED') return null;
+  const i = r.bonus.findIndex((b) => b.challenge.id === challengeId);
+  // The next bonus after this one (wrapping round), preferring ones the team hasn't submitted yet.
+  const after = [...r.bonus.slice(i + 1), ...r.bonus.slice(0, Math.max(i, 0))];
+  const next = after.find((b) => !b.submissions.some((x) => BONUS_DONE.includes(x.status))) ?? after[0];
+  const mainsDone = r.main.length > 0 && r.main.every((m) => MAIN_FINISHED.includes(m.status));
+  const liveMain = r.main.find((m) => m.status === 'ACTIVE' && m.challenge);
+  return (
+    <Card className="border-gold/50 bg-gold/10">
+      <div className="eyebrow !text-gold">Where to next?</div>
+      <div className="mt-3 space-y-3">
+        {r.bonusOpen && next && (
+          <Button size="lg" variant="outline" className="w-full" onClick={() => onOpen(next.challenge.id)}>Next bonus: {next.challenge.title} →</Button>
+        )}
+        {st.drinks.enabled && mainsDone && (
+          <Button size="lg" className="w-full" loading={revealing} onClick={drinks}>Finish up — order drinks →</Button>
+        )}
+        {!mainsDone && liveMain?.challenge && (
+          <Button size="lg" className="w-full" onClick={() => liveMain.challenge && onOpenMain(liveMain.challenge.id)}>Back to main challenge: {liveMain.challenge.title} →</Button>
+        )}
+      </div>
+      {st.drinks.enabled && mainsDone && !st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Finishing up reveals your secret destination. Everyone then orders their own drink on their own phone.</div>}
+      {st.drinks.enabled && !mainsDone && <div className="mt-2 text-xs text-mute">Finish up &amp; order drinks unlocks once all {r.main.length} main challenges are done.</div>}
+      <ErrorNote error={revealErr} />
     </Card>
   );
 }
@@ -280,7 +314,7 @@ function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState
           {r.bonusOpen && <Button size="lg" variant={st.drinks.enabled ? 'outline' : undefined} className="w-full" onClick={onBonus}>Bonus challenges →</Button>}
           {st.drinks.enabled && <Button size="lg" className="w-full" loading={revealing} onClick={drinks}>Drinks menu →</Button>}
         </div>
-        {st.drinks.enabled && !st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Tapping Drinks menu reveals your secret destination.</div>}
+        {st.drinks.enabled && <div className="mt-2 text-xs text-mute">{st.team?.destinationUnlocked ? '' : 'Tapping Drinks menu reveals your secret destination. '}Everyone orders their own drink on their own phone.</div>}
         <ErrorNote error={revealErr} />
       </Card>
     );
@@ -334,6 +368,7 @@ function Briefing({ st }: { st: PState }) {
         )}
         <li>• Bonus challenges are open the whole race, in any order.</li>
         <li>• Only your captain can submit. Everyone else: create, film, perform.</li>
+        {st.drinks.enabled && <li>• Finished? The secret bar is revealed and everyone orders their own first drink on their own phone.</li>}
         <li>• Points stay secret until lunch.</li>
       </ul>
       {e.race.scheduledStartLabel && <div className="mt-4 text-sm font-semibold text-gold">Starts {e.race.scheduledStartLabel}</div>}
@@ -367,8 +402,8 @@ function MainCard({ m, onOpen, oneClock }: { m: MainItem; onOpen: () => void; on
   );
 }
 
-function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack, onOpen, onBonus }: {
-  st: PState; race: RaceView; challenge: ChallengeCard; main?: MainItem; bonusSubs?: SubmissionView[]; onBack: () => void; onOpen: (challengeId: string) => void; onBonus: () => void;
+function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack, onOpen, onOpenBonus, onBonus }: {
+  st: PState; race: RaceView; challenge: ChallengeCard; main?: MainItem; bonusSubs?: SubmissionView[]; onBack: () => void; onOpen: (challengeId: string) => void; onOpenBonus: (challengeId: string) => void; onBonus: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const isCaptain = st.me.isCaptain;
@@ -438,6 +473,7 @@ function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack, onOpen,
         </section>
 
         {main && !showForm && <NextChallenge st={st} r={race} main={main} isCaptain={isCaptain} onOpen={onOpen} onBonus={onBonus} />}
+        {!main && <BonusNext st={st} r={race} challengeId={challenge.id} onOpen={onOpenBonus} onOpenMain={onOpen} />}
       </div>
     </div>
   );

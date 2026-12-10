@@ -146,7 +146,7 @@ function NextUp({ st }: { st: PState }) {
   }
   if (!stageAtLeast(s, 'LUNCH_PRESENTATION')) {
     if (team.destinationUnlocked) {
-      return card('Mission complete', 'Secret destination unlocked.', team.onOurWay ? 'You’re on your way — see you there.' : 'Head there now.', '/destination', 'Show me where', st.drinks.enabled && !st.drinks.ordered && !st.drinks.locked ? <Link to="/drinks" className="text-sm font-semibold text-gold underline">Pre-order your first drink →</Link> : null);
+      return card('Mission complete', 'Secret destination unlocked.', team.onOurWay ? 'You’re on your way — see you there.' : 'Head there now.', '/destination', 'Show me where', st.drinks.enabled && !st.drinks.ordered && !st.drinks.locked ? <Link to="/drinks" className="text-sm font-semibold text-gold underline">Order your own first drink on your phone →</Link> : null);
     }
     return card('Race complete', 'Nice work.', 'Hold tight — your next destination unlocks shortly.');
   }

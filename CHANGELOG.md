@@ -2,6 +2,11 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.2.1 — 2026-12-10
+- **Bottom of every bonus challenge — "Where to next?"**: "Next bonus: … →" (the next one the team hasn't submitted yet) and "Finish up — order drinks →" (reveals the secret destination once all main challenges are done). While main challenges are still to do, the second button is "Back to main challenge: … →" with a note that drinks unlock once all mains are done.
+- **Everyone orders their own drink on their own phone:** a callout at the top of the drinks menu ("One drink each — order on your own phone"), on the destination reveal's drinks card, under the Drinks menu / Finish buttons, in the race briefing, on the Home link, and on the "Order in" confirmation (reminding teammates to order theirs).
+- **After ordering a drink:** "See the schedule →" button on the drinks page.
+
 ## v1.2.0 — 2026-12-10
 - **Phone presentation videos:** a "▶ Play video" button under any slide with a video opens it in a full-width player with normal controls (× to close). The scaled-down slide's own video controls were too small to tap on a phone.
 - **Dry run (local, phone size), all passed:** one-clock briefing and "FINISH BY · Time left for all challenges" clock; each submit unlocks the next challenge and shows "Next challenge: …"; Recreate the Campaign asks for 2 photos and no link; NO FILTER has 5 video uploads that follow question swaps, one can be skipped; last challenge shows Bonus challenges above Drinks menu; "Finished now — drinks menu" on the bonus tab reveals the bar for that team only (other teams stay locked until race end), Mission Complete centred, drink order placed; phone presentation has one slide per NO FILTER answer, no download links, results slides only after the reveal; schedule shows 88 NewQuay Promenade.

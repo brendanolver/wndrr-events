@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { DRINK_ORDER_STATUS_LABELS } from '@shared/constants';
@@ -11,6 +12,7 @@ import { PageHeader } from './bits';
 
 export function DrinksPage({ st }: { st: PState }) {
   const q = useDrinks();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const [choice, setChoice] = useState<string | 'none' | null>(null);
   const [changing, setChanging] = useState(false);
@@ -22,7 +24,7 @@ export function DrinksPage({ st }: { st: PState }) {
   const d = q.data;
   const header = <PageHeader eyebrow={st.team ? `Team ${st.team.name}` : 'Drinks'} title="First drink" />;
   if (!d?.enabled) return <div>{header}<div className="px-5"><Empty title="Drinks pre-ordering isn’t on today" /></div></div>;
-  if (!d.available) return <div>{header}<div className="px-5"><Empty icon="🔒" title="Opens with the secret destination" body="Your first drink order opens when the secret destination is revealed." /></div></div>;
+  if (!d.available) return <div>{header}<div className="px-5"><Empty icon="🔒" title="Opens with the secret destination" body="Your first drink order opens when the secret destination is revealed. Everyone orders their own, on their own phone." /></div></div>;
 
   const order = d.order;
   const showMenu = !order || changing;
@@ -52,13 +54,17 @@ export function DrinksPage({ st }: { st: PState }) {
       {header}
       <div className="space-y-5 px-5">
         {d.intro && <div className="serif-accent text-xl text-mute">{d.intro}</div>}
+        <div className="flex gap-3 rounded-2xl border border-gold/50 bg-gold/10 px-4 py-3 text-sm">
+          <span className="text-xl leading-none">📱</span>
+          <div><span className="font-bold text-gold">One drink each — order on your own phone.</span> This order is just for you, not your team. Make sure everyone on your team orders their own.</div>
+        </div>
 
         <AnimatePresence>
           {justOrdered && (
             <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="rounded-[28px] border border-gold/50 bg-gold/10 p-6 text-center">
               <motion.div initial={{ rotate: -12, scale: 0.6 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', damping: 10 }} className="text-5xl">🥂</motion.div>
               <div className="display mt-3 text-3xl">Order in.</div>
-              <div className="text-sm text-mute">It’ll be waiting at the bar.</div>
+              <div className="text-sm text-mute">It’ll be waiting at the bar. Make sure your teammates order theirs on their own phones.</div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -71,6 +77,10 @@ export function DrinksPage({ st }: { st: PState }) {
             {!d.locked && order.status === 'RECEIVED' && <Button variant="ghost" className="mt-4 w-full" onClick={() => { setChanging(true); setChoice(order.noDrink ? 'none' : order.drinkItemId); }}>Change order</Button>}
             {d.locked && <div className="mt-3 text-sm text-mute">Orders are locked — ask at the bar for changes.</div>}
           </Card>
+        )}
+
+        {order && !changing && (
+          <Button size="lg" className="w-full" onClick={() => navigate('/schedule')}>See the schedule →</Button>
         )}
 
         {showMenu && (d.locked ? (
