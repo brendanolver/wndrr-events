@@ -68,9 +68,9 @@ export function DestinationPage({ st }: { st: PState }) {
       <button onClick={() => nav('/')} className="absolute left-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-white/10 safe-top" aria-label="Close">×</button>
       <AnimatePresence mode="wait">
         {step < 3 ? (
-          <motion.div key={step} className="grid min-h-dvh place-items-center px-6 text-center" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.08 }} transition={{ duration: 0.5 }}>
-            {step === 0 && <div className="display text-6xl leading-[0.9]">{d.headline ?? 'MISSION COMPLETE.'}</div>}
-            {step === 1 && <div className="display text-4xl leading-[0.95] text-gold">{d.subheadline ?? 'SECRET DESTINATION UNLOCKED.'}</div>}
+          <motion.div key={step} className="grid min-h-dvh w-full place-items-center px-6 text-center" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.08 }} transition={{ duration: 0.5 }}>
+            {step === 0 && <div className="display w-full max-w-full text-[clamp(2.25rem,12vw,3.75rem)] leading-[0.9] [overflow-wrap:anywhere]">{d.headline ?? 'MISSION COMPLETE.'}</div>}
+            {step === 1 && <div className="display w-full max-w-full text-[clamp(1.75rem,9vw,2.25rem)] leading-[0.95] text-gold [overflow-wrap:anywhere]">{d.subheadline ?? 'SECRET DESTINATION UNLOCKED.'}</div>}
             {step === 2 && <div className="serif-accent text-3xl">{d.message}</div>}
           </motion.div>
         ) : (

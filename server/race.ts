@@ -24,8 +24,33 @@ export async function racePublic(eventId: string): Promise<RacePublicState> {
     endedAt: race?.endedAt?.toISOString() ?? null,
     challengeMinutes: s.race.challengeMinutes,
     transitionMinutes: s.race.transitionMinutes,
+    finishBy: isFinishBy(s),
     serverTime: new Date().toISOString(),
   };
+}
+
+type Settings = ReturnType<typeof settingsOf>;
+
+/** One race clock for every challenge, counting down to a set time (settings.race.finishBy, e.g. '12:30'). */
+export function isFinishBy(s: Settings) {
+  return /^\d{1,2}:\d{2}$/.test((s.race.finishBy ?? '').trim());
+}
+
+/** The finish time for a race starting now: today's finishBy in Melbourne. If that is less than 10 minutes away
+ *  (e.g. a rehearsal in the afternoon), the race instead runs for rounds × challengeMinutes. */
+export function finishTimeFor(s: Settings, now: Date): Date {
+  const [h, m] = (s.race.finishBy ?? '').trim().split(':').map(Number);
+  const tz = 'Australia/Melbourne';
+  const wall = (d: Date) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+    return { y: +p.year, mo: +p.month, d: +p.day, ms: Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) };
+  };
+  const today = wall(now);
+  const guess = Date.UTC(today.y, today.mo - 1, today.d, h, m);
+  const offset = wall(new Date(guess)).ms - guess; // Melbourne's UTC offset at that moment
+  const target = new Date(guess - offset);
+  if (target.getTime() - now.getTime() >= 10 * 60_000) return target;
+  return new Date(now.getTime() + s.race.rounds * s.race.challengeMinutes * 60_000);
 }
 
 function broadcastRace(eventId: string) {
@@ -46,12 +71,12 @@ async function unlockRound(eventId: string, round: number, endsAt: Date) {
 }
 
 /** Ends a challenge round: anything still ACTIVE without a submission times out (media preserved). */
-async function closeRound(eventId: string, round: number) {
-  const timedOut = await prisma.teamChallengeAssignment.findMany({ where: { eventId, round, status: 'ACTIVE' }, include: { team: true, challenge: true } });
+async function closeRound(eventId: string, round: number | 'all') {
+  const timedOut = await prisma.teamChallengeAssignment.findMany({ where: { eventId, ...(round === 'all' ? {} : { round }), status: 'ACTIVE' }, include: { team: true, challenge: true } });
   if (timedOut.length) {
     await prisma.teamChallengeAssignment.updateMany({ where: { id: { in: timedOut.map((a) => a.id) } }, data: { status: 'TIMED_OUT' } });
     for (const a of timedOut) {
-      await audit(null, eventId, 'race.timeout', 'TeamChallengeAssignment', a.id, { team: a.team.name, challenge: a.challenge.title, round });
+      await audit(null, eventId, 'race.timeout', 'TeamChallengeAssignment', a.id, { team: a.team.name, challenge: a.challenge.title, round: a.round });
     }
     notifyAdmins(eventId, ['alerts']);
   }
@@ -72,7 +97,7 @@ export async function startRace(eventId: string, actor: Actor, opts: { skipQuest
     // Deal NO FILTER questions now if not already done (validates the pool).
     if (!opts.skipQuestionCheck) await allocate(eventId, actor);
     const now = new Date();
-    const endsAt = new Date(now.getTime() + s.race.challengeMinutes * 60_000);
+    const endsAt = isFinishBy(s) ? finishTimeFor(s, now) : new Date(now.getTime() + s.race.challengeMinutes * 60_000);
     await prisma.raceState.update({
       where: { eventId },
       data: { status: 'ACTIVE', round: 1, phase: 'CHALLENGE', phaseStartedAt: now, phaseEndsAt: endsAt, startedAt: now, pausedRemainingMs: null, endedAt: null },
@@ -92,6 +117,12 @@ async function advancePhaseLocked(eventId: string, actor: Actor | null, onlyIfDu
   const e = await loadEvent(eventId);
   const s = settingsOf(e);
   const now = new Date();
+  if (isFinishBy(s)) {
+    // One clock: there are no rounds to advance. The ticker ends the race at the finish time.
+    if (!onlyIfDue) throw new HttpError(409, 'This race runs on one clock to the finish time — use Extend to add time or End race to stop it.');
+    await finishRaceLocked(eventId, actor, 'Finish time reached');
+    return;
+  }
   if (race.phase === 'CHALLENGE') {
     await closeRound(eventId, race.round);
     if (race.round >= s.race.rounds) {
@@ -123,7 +154,7 @@ async function advancePhaseLocked(eventId: string, actor: Actor | null, onlyIfDu
 async function finishRaceLocked(eventId: string, actor: Actor | null, reason: string) {
   const race = await ensureRaceRow(eventId);
   if (race.status === 'ENDED') return;
-  if (race.phase === 'CHALLENGE') await closeRound(eventId, race.round);
+  await closeRound(eventId, 'all'); // nothing stays live once the race is over (incl. challenges started early)
   const now = new Date();
   await prisma.raceState.update({ where: { eventId }, data: { status: 'ENDED', phase: 'NONE', phaseEndsAt: null, pausedRemainingMs: null, endedAt: now } });
   await audit(actor, eventId, 'race.end', 'RaceState', eventId, { reason });
@@ -164,6 +195,12 @@ export async function resumeRace(eventId: string, actor: Actor) {
     if (race.status !== 'PAUSED') throw new HttpError(409, 'Race is not paused.');
     const endsAt = new Date(Date.now() + (race.pausedRemainingMs ?? 0));
     await prisma.raceState.update({ where: { eventId }, data: { status: 'ACTIVE', phaseEndsAt: endsAt, pausedRemainingMs: null } });
+    if (isFinishBy(settingsOf(await loadEvent(eventId)))) {
+      await prisma.teamChallengeAssignment.updateMany({ where: { eventId, status: 'ACTIVE' }, data: { deadlineAt: endsAt } });
+      await audit(actor, eventId, 'race.resume', 'RaceState', eventId);
+      broadcastRace(eventId);
+      return;
+    }
     if (race.phase === 'CHALLENGE') {
       await prisma.teamChallengeAssignment.updateMany({ where: { eventId, round: race.round, status: 'ACTIVE' }, data: { deadlineAt: endsAt } });
     }
@@ -184,7 +221,9 @@ export async function extendPhase(eventId: string, actor: Actor, minutes: number
     } else if (race.status === 'ACTIVE' && race.phaseEndsAt) {
       const endsAt = new Date(Math.max(Date.now(), race.phaseEndsAt.getTime() + ms));
       await prisma.raceState.update({ where: { eventId }, data: { phaseEndsAt: endsAt } });
-      if (race.phase === 'CHALLENGE') {
+      if (isFinishBy(settingsOf(await loadEvent(eventId)))) {
+        await prisma.teamChallengeAssignment.updateMany({ where: { eventId, status: 'ACTIVE' }, data: { deadlineAt: endsAt } });
+      } else if (race.phase === 'CHALLENGE') {
         await prisma.teamChallengeAssignment.updateMany({ where: { eventId, round: race.round, status: 'ACTIVE' }, data: { deadlineAt: endsAt } });
       }
       // Not applied to challenges a team started early: their own deadline must stay inside their round.
@@ -212,7 +251,7 @@ export async function startNextEarly(eventId: string, teamId: string, actor: Act
     const now = new Date();
     const ownTimeUp = current.status === 'ACTIVE' && current.deadlineAt !== null && current.deadlineAt.getTime() <= now.getTime();
     if (current.status === 'ACTIVE' && !ownTimeUp) throw new HttpError(409, 'Submit your current challenge first.');
-    const deadlineAt = new Date(now.getTime() + s.race.challengeMinutes * 60_000);
+    const deadlineAt = isFinishBy(s) && race.phaseEndsAt ? race.phaseEndsAt : new Date(now.getTime() + s.race.challengeMinutes * 60_000);
     const updated = await prisma.teamChallengeAssignment.updateMany({ where: { id: next.id, status: 'LOCKED' }, data: { status: 'ACTIVE', unlockedAt: now, deadlineAt } });
     if (!updated.count) throw new HttpError(409, 'That challenge has already started.');
     await audit(actor, eventId, 'race.next_early', 'TeamChallengeAssignment', next.id, { round: next.round, challenge: next.challenge.title, raceRound: race.round, phase: race.phase });
@@ -247,6 +286,22 @@ export async function unlockDestination(eventId: string, target: 'all' | string[
   notifyEvent(eventId, ['destination', 'state', 'itinerary', 'drinks', 'home']);
   notifyAdmins(eventId, ['admin', 'arrivals']);
   return teams.length;
+}
+
+/** One-clock race: submitting a main challenge unlocks the team's next one straight away. */
+export async function unlockNextAfterSubmit(eventId: string, teamId: string, round: number) {
+  return withLock(`race:${eventId}`, async () => {
+    const s = settingsOf(await loadEvent(eventId));
+    if (!isFinishBy(s) || round >= s.race.rounds) return;
+    const race = await ensureRaceRow(eventId);
+    if (race.status !== 'ACTIVE' && race.status !== 'PAUSED') return;
+    const deadlineAt = race.status === 'PAUSED' ? new Date(Date.now() + (race.pausedRemainingMs ?? 0)) : race.phaseEndsAt;
+    const updated = await prisma.teamChallengeAssignment.updateMany({ where: { teamId, round: round + 1, status: 'LOCKED' }, data: { status: 'ACTIVE', unlockedAt: new Date(), deadlineAt } });
+    if (updated.count) {
+      notifyEvent(eventId, ['race', 'tracker', 'state']);
+      notifyAdmins(eventId, ['admin', 'race-admin']);
+    }
+  });
 }
 
 /** A team that has finished every main challenge reveals the secret destination for itself (and opens its drink orders). */

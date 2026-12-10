@@ -2,7 +2,7 @@
 import type { RacePublicState } from '../../../shared/types';
 import { post } from '../lib/api';
 import { fmtDuration, useNow } from '../lib/clock';
-import { cx } from '../lib/format';
+import { cx, fmtTime } from '../lib/format';
 import { Button } from '../components/ui';
 import { StatusPill, useAct, useAsk } from './common';
 
@@ -18,8 +18,9 @@ export function RaceClock({ race, big }: { race: RacePublicState; big?: boolean 
   const label =
     race.status === 'NOT_STARTED' ? 'Not started'
       : race.status === 'ENDED' ? 'Race complete'
-        : race.phase === 'TRANSITION' ? `Transition → round ${race.round + 1}`
-          : `Round ${race.round} of ${race.rounds}`;
+        : race.finishBy ? `One clock · finish ${race.status === 'PAUSED' ? '(paused)' : `by ${fmtTime(race.phaseEndsAt)}`}`
+          : race.phase === 'TRANSITION' ? `Transition → round ${race.round + 1}`
+            : `Round ${race.round} of ${race.rounds}`;
   const warn = left !== null && left < 2 * 60_000 && race.phase === 'CHALLENGE';
   return (
     <div>
@@ -43,12 +44,12 @@ export function RaceControls({ race, isTest }: { race: RacePublicState; isTest: 
       <RaceClock race={race} big />
       <div className="flex flex-wrap gap-2">
         {race.status === 'NOT_STARTED' && (
-          <Button onClick={() => ask({ title: 'Start the race?', body: 'Round 1 unlocks for every team now and the clock starts. NO FILTER questions are dealt if they haven’t been already.', confirmLabel: 'Start race', onConfirm: () => act('start', {}, 'Race started') })}>Start race</Button>
+          <Button onClick={() => ask({ title: 'Start the race?', body: `${race.finishBy ? 'Every team’s first challenge unlocks now and the race clock starts counting down to the finish time.' : 'Round 1 unlocks for every team now and the clock starts.'} NO FILTER questions are dealt if they haven’t been already.`, confirmLabel: 'Start race', onConfirm: () => act('start', {}, 'Race started') })}>Start race</Button>
         )}
         {race.status === 'ACTIVE' && (
           <>
             <Button variant="dark" loading={busy === 'pause'} onClick={() => act('pause', {}, 'Race paused')}>Pause</Button>
-            <Button variant="dark" onClick={() => ask({ title: race.phase === 'CHALLENGE' ? 'End this round now?' : 'Skip the transition?', body: race.phase === 'CHALLENGE' ? 'Teams without a submission will time out (their uploads are kept).' : 'The next round unlocks immediately.', confirmLabel: 'Advance', onConfirm: () => act('advance', {}, 'Advanced') })}>Advance phase</Button>
+            {!race.finishBy && <Button variant="dark" onClick={() => ask({ title: race.phase === 'CHALLENGE' ? 'End this round now?' : 'Skip the transition?', body: race.phase === 'CHALLENGE' ? 'Teams without a submission will time out (their uploads are kept).' : 'The next round unlocks immediately.', confirmLabel: 'Advance', onConfirm: () => act('advance', {}, 'Advanced') })}>Advance phase</Button>}
             {[-1, 1, 5].map((m) => (
               <Button key={m} size="sm" variant="ghost" loading={busy === `extend${m}`} onClick={() => run(`extend${m}`, () => post('/api/admin/race/extend', { minutes: m }), `${m > 0 ? '+' : ''}${m} min`)}>{m > 0 ? `+${m}` : m} min</Button>
             ))}

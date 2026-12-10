@@ -205,6 +205,19 @@ const UPDATES: Update[] = [
       return { slots: NO_FILTER_SLOTS.map((x) => x.key) };
     },
   },
+  {
+    // Dry run 10 Dec: one race clock for all challenges, counting down to 12:30pm (no per-challenge limit).
+    // Never switch a race that is already running — that event retries on the next boot.
+    key: 'race-finish-by-1230-2026-12',
+    async run(eventId) {
+      const race = await prisma.raceState.findUnique({ where: { eventId } });
+      if (race && (race.status === 'ACTIVE' || race.status === 'PAUSED')) throw new Error('race running — will retry on next boot');
+      const e = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
+      if (settingsOf(e).race.finishBy) return null;
+      await updateSettings(eventId, { race: { finishBy: '12:30' } });
+      return { finishBy: '12:30' };
+    },
+  },
 ];
 
 export async function applyContentUpdates() {

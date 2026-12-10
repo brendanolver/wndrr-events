@@ -118,6 +118,7 @@ function EventForm({ d }: { d: SettingsData }) {
           <TextField label="Upload grace minutes" type="number" value={s.race.uploadGraceMinutes} onChange={(v) => set('race', { ...s.race, uploadGraceMinutes: Number(v) })} />
           <TextField label="Warning at (minutes left)" type="number" value={s.race.warningMinutes} onChange={(v) => set('race', { ...s.race, warningMinutes: Number(v) })} />
           <TextField label="Scheduled start label" value={s.race.scheduledStartLabel} onChange={(v) => set('race', { ...s.race, scheduledStartLabel: v })} />
+          <TextField label="Finish by (e.g. 12:30 — blank = timed rounds)" value={s.race.finishBy ?? ''} onChange={(v) => set('race', { ...s.race, finishBy: v })} />
         </div>
         <p className="mt-2 text-xs text-mute">Timing changes apply to the next phase. Use +/− minutes on the race clock to change a phase already running.</p>
       </Panel>

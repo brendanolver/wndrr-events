@@ -40,7 +40,7 @@ export function publicEventInfo(e: Event) {
     reminders: s.reminders,
     prize: s.prize,
     features: { drinks: s.features.drinks, gallery: s.features.gallery, announcements: s.features.announcements },
-    race: { challengeMinutes: s.race.challengeMinutes, transitionMinutes: s.race.transitionMinutes, rounds: s.race.rounds, warningMinutes: s.race.warningMinutes, scheduledStartLabel: s.race.scheduledStartLabel },
+    race: { challengeMinutes: s.race.challengeMinutes, transitionMinutes: s.race.transitionMinutes, rounds: s.race.rounds, warningMinutes: s.race.warningMinutes, scheduledStartLabel: s.race.scheduledStartLabel, finishBy: s.race.finishBy ?? '' },
     ...brandingUrls(e),
   };
 }

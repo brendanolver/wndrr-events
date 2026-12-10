@@ -2,6 +2,11 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.7 — 2026-12-10
+- **One race clock to 12:30pm.** New setting `race.finishBy` ('12:30'; blank = the old timed rounds). The race runs on a single clock to the finish time: no per-challenge limit, and submitting a main challenge unlocks the team's next one straight away. At the finish time everything still live closes and the race ends. Pause and Extend move the finish for everyone; Advance phase is hidden/refused; changing the finish time while the race runs is refused (use Extend). If 12:30 is less than 10 minutes away when the race starts (e.g. an afternoon rehearsal), the clock runs for rounds × challenge minutes instead. Phones show "FINISH BY 12:30PM · Time left for all challenges"; briefing and Home text updated; Settings has a "Finish by" field. Applied on boot to live and rehearsal events whose race isn't running (`race-finish-by-1230-2026-12`; a running race is left alone and retried on the next boot).
+- **Finished — time for drinks** card at the bottom of the bonus challenges: once all main challenges are done, "Finished now — drinks menu" reveals the secret destination and the drink order (same as the Drinks menu button).
+- **Mission complete** headline now fits and centres on phone screens.
+
 ## v1.1.6 — 2026-12-10
 - **Finish the race → reveal the bar.** When a team has finished all its main challenges, tapping "Drinks menu" unlocks the secret destination for that team only. Every phone on the team plays the reveal, which has the first-drink pre-order on it. The server checks the team really has finished (`POST /api/p/race/finish`), so the venue stays hidden from teams still racing. Admin unlock and the race-end unlock work as before.
 

@@ -5,6 +5,7 @@ import { HttpError, type Actor, type AuthContext } from './auth';
 import { audit } from './audit';
 import { loadEvent, settingsOf, withLock } from './eventService';
 import { notifyAdmins, notifyEvent, notifyTeam } from './realtime';
+import { isFinishBy, unlockNextAfterSubmit } from './race';
 import { streetSmartScore } from '../shared/scoring';
 import { stageAtLeast } from '../shared/constants';
 import type { SubmissionSlot } from '../shared/types';
@@ -57,7 +58,7 @@ function openState(ctx: Awaited<ReturnType<typeof challengeContext>>, startedAt:
   if (assignment.status === 'LOCKED') return { open: false, late: false, reason: 'This challenge has not unlocked yet.' };
   if (assignment.status === 'COMPLETE_OVERRIDE' || assignment.status === 'INCOMPLETE') return { open: false, late: false, reason: 'This challenge has been closed by the organisers.' };
   const deadline = assignment.deadlineAt?.getTime() ?? 0;
-  const pausedThisRound = race?.status === 'PAUSED' && race.round === assignment.round && race.phase === 'CHALLENGE';
+  const pausedThisRound = race?.status === 'PAUSED' && (isFinishBy(s) || (race.round === assignment.round && race.phase === 'CHALLENGE'));
   const inTime = pausedThisRound || now <= deadline || (startedAt !== null && startedAt.getTime() <= deadline && now <= deadline + graceMs);
   if (inTime && (assignment.status === 'ACTIVE' || assignment.status === 'SUBMITTED')) return { open: true, late: false };
   if (s.features.allowLateSubmissions) return { open: true, late: true };
@@ -188,6 +189,8 @@ export async function finalizeSubmission(auth: AuthContext, submissionId: string
     notifyTeam(team.id, ['race', 'team', 'gallery']);
     notifyAdmins(auth.eventId, ['admin', 'submissions', 'bonus', 'leaderboard', 'alerts']);
     if (challenge.kind !== 'BONUS') notifyEvent(auth.eventId, ['tracker', 'team']);
+    // One-clock race: the next main challenge opens as soon as this one is in.
+    if (challenge.kind === 'MAIN' && ctx.assignment && result.status === 'SUBMITTED') await unlockNextAfterSubmit(auth.eventId, team.id, ctx.assignment.round);
     return result;
   });
 }

@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import type { ReactNode } from 'react';
 import type { RacePublicState } from '@shared/types';
 import { countdownParts, fmtDuration, useNow } from '../lib/clock';
-import { cx } from '../lib/format';
+import { cx, fmtTime } from '../lib/format';
 
 export function PageHeader({ eyebrow, title, right }: { eyebrow?: string; title: ReactNode; right?: ReactNode }) {
   return (
@@ -56,6 +56,7 @@ export function RaceClock({ race, warningMinutes = 3, compact, ownPace }: {
   ownPace?: { round: number; deadlineAt: string } | null;
 }) {
   const now = useNow(500);
+  if (race.finishBy) ownPace = null; // one clock for everyone
   const rem = ownPace && race.status === 'ACTIVE' ? Math.max(0, Date.parse(ownPace.deadlineAt) - now) : raceRemaining(race, now);
   if (race.status === 'NOT_STARTED') return null;
   if (race.status === 'ENDED') {
@@ -73,14 +74,14 @@ export function RaceClock({ race, warningMinutes = 3, compact, ownPace }: {
       </div>
     );
   }
-  const transition = race.phase === 'TRANSITION';
+  const transition = race.phase === 'TRANSITION' && !race.finishBy;
   const warn = rem !== null && rem <= warningMinutes * 60_000 && !transition;
-  const label = race.status === 'PAUSED' ? 'PAUSED' : transition ? `MOVE TO ROUND ${race.round + 1}` : `ROUND ${race.round} OF ${race.rounds}`;
+  const label = race.status === 'PAUSED' ? 'PAUSED' : race.finishBy ? `FINISH BY ${fmtTime(race.phaseEndsAt).toUpperCase()}` : transition ? `MOVE TO ROUND ${race.round + 1}` : `ROUND ${race.round} OF ${race.rounds}`;
   return (
     <div className={cx('flex items-center justify-between rounded-2xl border px-4', compact ? 'py-2' : 'py-3', warn ? 'border-bad/60 bg-bad/15' : transition ? 'border-white/15 bg-white/5' : 'border-gold/40 bg-gold/10')}>
       <div>
         <div className={cx('text-[11px] font-black uppercase tracking-[0.18em]', warn ? 'text-bad' : 'text-gold')}>{label}</div>
-        {!compact && <div className="text-xs text-mute">{transition ? 'Transition — get to your next spot' : race.status === 'PAUSED' ? 'Timer frozen by the organisers' : 'Time left in this challenge'}</div>}
+        {!compact && <div className="text-xs text-mute">{transition ? 'Transition — get to your next spot' : race.status === 'PAUSED' ? 'Timer frozen by the organisers' : race.finishBy ? 'Time left for all challenges' : 'Time left in this challenge'}</div>}
       </div>
       <motion.div
         key={warn ? 'warn' : 'ok'}

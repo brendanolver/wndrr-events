@@ -6,7 +6,7 @@ import { fmtAgo, fmtTime } from '../lib/format';
 import { useNow } from '../lib/clock';
 import { useHome, type PState } from './data';
 import { Countdown, DirectionsButton, Hero } from './bits';
-import { LiveRaceClock } from './Race';
+import { LiveRaceClock, finishLabel } from './Race';
 
 export function Home({ st }: { st: PState }) {
   const home = useHome();
@@ -139,7 +139,7 @@ function NextUp({ st }: { st: PState }) {
     return card('Team selfie', 'Looking good.', 'Race briefing starts shortly.', '/team', 'View team');
   }
   if (s === 'RACE_BRIEFING' || (s === 'RACE_ACTIVE' && st.race.status === 'NOT_STARTED')) {
-    return card('The Amazing Race', 'Briefing time.', `${e.race.rounds} challenges · ${e.race.challengeMinutes} minutes each · plus bonus points all race long.`, '/race', 'Open the race');
+    return card('The Amazing Race', 'Briefing time.', e.race.finishBy ? `${e.race.rounds} challenges at your own pace · all done by ${finishLabel(e.race.finishBy)} · plus bonus points all race long.` : `${e.race.rounds} challenges · ${e.race.challengeMinutes} minutes each · plus bonus points all race long.`, '/race', 'Open the race');
   }
   if (st.race.status === 'ACTIVE' || st.race.status === 'PAUSED') {
     return card('Race live', 'Go go go.', undefined, '/race', 'Open challenges', <LiveRaceClock st={st} />);

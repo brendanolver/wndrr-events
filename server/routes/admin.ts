@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../db';
 import { HttpError, requireAdmin, issueInvitation, currentInviteUrl, inviteUrl } from '../auth';
 import { deepMerge, loadEvent, presentationOf, secretOf, setStage, settingsOf, updateSettings } from '../eventService';
-import { advancePhase, endRace, extendPhase, pauseRace, racePublic, relockDestination, resetRace, resumeRace, startRace, unlockDestination } from '../race';
+import { advancePhase, isFinishBy, endRace, extendPhase, pauseRace, racePublic, relockDestination, resetRace, resumeRace, startRace, unlockDestination } from '../race';
 import { allocate, poolStatus, replaceQuestion } from '../questionsService';
 import { audit } from '../audit';
 import { signedMediaUrl } from '../crypto';
@@ -204,6 +204,11 @@ adminRouter.put('/settings', async (req, res) => {
     const clash = (await codeEvents()).find(({ e, s }) => e.id !== eventId && normaliseCode(s.access.code) === code);
     if (clash) throw new HttpError(409, `“${code}” is already the code for ${clash.e.name}. Pick another.`);
     access.code = code;
+  }
+  const raceNow = await prisma.raceState.findUnique({ where: { eventId } });
+  const newFinish = (patch.race as { finishBy?: unknown } | undefined)?.finishBy;
+  if (newFinish !== undefined && (raceNow?.status === 'ACTIVE' || raceNow?.status === 'PAUSED') && String(newFinish ?? '').trim() !== String(settingsOf(await loadEvent(eventId)).race.finishBy ?? '').trim()) {
+    throw new HttpError(409, 'The race is running — use Extend on the race controls to change the finish time.');
   }
   const merged = await updateSettings(eventId, patch);
   await audit(actor, eventId, 'settings.update', 'Event', eventId, patch);
@@ -543,7 +548,8 @@ adminRouter.post('/assignments/:id/action', async (req, res) => {
   }
   if (action === 'REOPEN') {
     const race = await prisma.raceState.findUnique({ where: { eventId } });
-    const live = race?.phase === 'CHALLENGE' && race.round === a.round && race.phaseEndsAt;
+    const oneClock = isFinishBy(settingsOf(await loadEvent(eventId))) && (race?.status === 'ACTIVE' || race?.status === 'PAUSED');
+    const live = race?.phase === 'CHALLENGE' && (oneClock || race.round === a.round) && race.phaseEndsAt;
     Object.assign(data, { status: live ? 'ACTIVE' : 'TIMED_OUT', deadlineAt: live ? race!.phaseEndsAt : a.deadlineAt, resolvedReason: null, resolvedBy: null });
   }
   await prisma.teamChallengeAssignment.update({ where: { id: a.id }, data });

@@ -97,7 +97,7 @@ export function RacePage({ st }: { st: PState }) {
               <span className="text-gold">{mainDone} of {r.main.length} submitted</span>
             </div>
             <StartNextEarly r={r} isCaptain={st.me.isCaptain} />
-            {r.main.map((m) => <MainCard key={m.assignmentId} m={m} onOpen={() => m.challenge && setParams({ tab: 'main', c: m.challenge.id })} />)}
+            {r.main.map((m) => <MainCard key={m.assignmentId} m={m} oneClock={r.race.finishBy} onOpen={() => m.challenge && setParams({ tab: 'main', c: m.challenge.id })} />)}
           </div>
         )}
 
@@ -129,6 +129,7 @@ export function RacePage({ st }: { st: PState }) {
                 </Card>
               );
             })}
+            <FinishedDrinks st={st} r={r} />
           </div>
         )}
 
@@ -152,6 +153,7 @@ export function LiveRaceClock({ st }: { st: PState }) {
 
 /** The team's live challenge, when it started early and runs ahead of the shared round clock. */
 function ownPace(r: RaceView) {
+  if (r.race.finishBy) return null;
   const live = r.main.find((m) => m.status === 'ACTIVE' && m.deadlineAt);
   if (!live || !live.deadlineAt) return null;
   const ahead = live.round > r.race.round || (live.round === r.race.round && r.race.phase !== 'CHALLENGE');
@@ -202,7 +204,7 @@ function StartNextEarly({ r, isCaptain }: { r: RaceView; isCaptain: boolean }) {
     <Card className="border-gold/50 bg-gold/10">
       <div className="eyebrow !text-gold">Finished early?</div>
       <div className="display mt-1 text-2xl leading-none">Round {next.round} is ready</div>
-      <p className="mt-2 text-sm text-mute">No need to wait for the clock. Start your next challenge now and you get the full {r.race.challengeMinutes} minutes for it.</p>
+      <p className="mt-2 text-sm text-mute">{r.race.finishBy ? 'Start your next challenge now — the race clock keeps counting down.' : `No need to wait for the clock. Start your next challenge now and you get the full ${r.race.challengeMinutes} minutes for it.`}</p>
       {isCaptain
         ? <Button className="mt-3 w-full" onClick={() => setAsk(true)}>Start round {next.round} now</Button>
         : <div className="mt-3 text-sm font-semibold text-gold">Your captain can start it now.</div>}
@@ -213,14 +215,12 @@ function StartNextEarly({ r, isCaptain }: { r: RaceView; isCaptain: boolean }) {
   );
 }
 
-/** Under a finished main challenge: jump straight to the next one (starting it first if the captain can). */
-function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState; r: RaceView; main: MainItem; isCaptain: boolean; onOpen: (challengeId: string) => void; onBonus: () => void }) {
-  const now = useNow(1000);
+/** Drinks for a finished team: the first tap reveals the secret destination (the app then plays the reveal, which has the drink order on it). */
+function useFinishDrinks(st: PState) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [revealing, setRevealing] = useState(false);
   const [revealErr, setRevealErr] = useState<unknown>(null);
-  // Finished team: the first tap reveals the secret destination (the app then plays the reveal, which has the drink order on it).
   const drinks = async () => {
     if (st.team?.destinationUnlocked) return navigate('/drinks');
     setRevealing(true);
@@ -234,6 +234,37 @@ function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState
       setRevealing(false);
     }
   };
+  return { drinks, revealing, revealErr };
+}
+
+const MAIN_FINISHED = ['SUBMITTED', 'COMPLETE_OVERRIDE', 'TIMED_OUT', 'INCOMPLETE'];
+
+/** Bottom of the bonus list: done for the day → drinks. */
+function FinishedDrinks({ st, r }: { st: PState; r: RaceView }) {
+  const { drinks, revealing, revealErr } = useFinishDrinks(st);
+  if (!st.drinks.enabled || r.race.status === 'NOT_STARTED') return null;
+  const mainsDone = r.main.length > 0 && r.main.every((m) => MAIN_FINISHED.includes(m.status));
+  return (
+    <Card className="mt-2 border-gold/50 bg-gold/10">
+      <div className="eyebrow !text-gold">All done?</div>
+      <div className="display mt-1 text-2xl leading-none">Finished — time for drinks</div>
+      {mainsDone ? (
+        <>
+          <Button size="lg" className="mt-3 w-full" loading={revealing} onClick={drinks}>Finished now — drinks menu</Button>
+          {!st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Tapping this reveals your secret destination.</div>}
+          <ErrorNote error={revealErr} />
+        </>
+      ) : (
+        <div className="mt-2 text-sm text-mute">Finish all {r.main.length} main challenges first, then this unlocks your secret destination and drinks.</div>
+      )}
+    </Card>
+  );
+}
+
+/** Under a finished main challenge: jump straight to the next one (starting it first if the captain can). */
+function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState; r: RaceView; main: MainItem; isCaptain: boolean; onOpen: (challengeId: string) => void; onBonus: () => void }) {
+  const now = useNow(1000);
+  const { drinks, revealing, revealErr } = useFinishDrinks(st);
   const [ask, setAsk] = useState(false);
   const start = useStartNext();
   const finished = main.status === 'SUBMITTED' || main.status === 'COMPLETE_OVERRIDE' || main.status === 'TIMED_OUT' || main.status === 'INCOMPLETE';
@@ -268,12 +299,18 @@ function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState
   return (
     <>
       <Button size="lg" className="w-full" onClick={() => setAsk(true)}>Start next challenge (round {next.round}) →</Button>
-      <Confirm open={ask} title={`Start round ${next.round} now?`} body={`Your next challenge unlocks straight away and you get the full ${r.race.challengeMinutes} minutes for it. This can’t be undone.`} confirmLabel="Start it" busy={start.busy}
+      <Confirm open={ask} title={`Start round ${next.round} now?`} body={r.race.finishBy ? 'Your next challenge unlocks straight away. This can’t be undone.' : `Your next challenge unlocks straight away and you get the full ${r.race.challengeMinutes} minutes for it. This can’t be undone.`} confirmLabel="Start it" busy={start.busy}
         onConfirm={async () => { const id = await start.go(); if (id) { setAsk(false); onOpen(id); } }} onClose={() => setAsk(false)}>
         <ErrorNote error={start.err} />
       </Confirm>
     </>
   );
+}
+
+/** '12:30' → '12:30pm' */
+export function finishLabel(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}${h >= 12 ? 'pm' : 'am'}`;
 }
 
 function Briefing({ st }: { st: PState }) {
@@ -284,8 +321,17 @@ function Briefing({ st }: { st: PState }) {
       <div className="display mt-2 text-3xl">Ready, set…</div>
       <ul className="mt-4 space-y-2 text-sm">
         <li>• {e.race.rounds} main challenges, one at a time, in your team’s order.</li>
-        <li>• {e.race.challengeMinutes} minutes per challenge{e.race.transitionMinutes > 0 ? `, then ${e.race.transitionMinutes} minutes to move` : ', back to back — the next one starts as soon as the round ends'}.</li>
-        <li>• Next challenge unlocks automatically when the round ends — or finish early and your captain can start it straight away.</li>
+        {e.race.finishBy ? (
+          <>
+            <li>• One race clock for all {e.race.rounds} challenges — everything is due by {finishLabel(e.race.finishBy)}.</li>
+            <li>• Go at your own pace: submit a challenge and the next one unlocks straight away.</li>
+          </>
+        ) : (
+          <>
+            <li>• {e.race.challengeMinutes} minutes per challenge{e.race.transitionMinutes > 0 ? `, then ${e.race.transitionMinutes} minutes to move` : ', back to back — the next one starts as soon as the round ends'}.</li>
+            <li>• Next challenge unlocks automatically when the round ends — or finish early and your captain can start it straight away.</li>
+          </>
+        )}
         <li>• Bonus challenges are open the whole race, in any order.</li>
         <li>• Only your captain can submit. Everyone else: create, film, perform.</li>
         <li>• Points stay secret until lunch.</li>
@@ -295,7 +341,7 @@ function Briefing({ st }: { st: PState }) {
   );
 }
 
-function MainCard({ m, onOpen }: { m: MainItem; onOpen: () => void }) {
+function MainCard({ m, onOpen, oneClock }: { m: MainItem; onOpen: () => void; oneClock?: boolean }) {
   const pill = ASSIGNMENT_PILL[m.status] ?? { label: m.status, tone: 'mute' as const };
   if (!m.challenge) {
     return (
@@ -303,7 +349,7 @@ function MainCard({ m, onOpen }: { m: MainItem; onOpen: () => void }) {
         <div className="grid h-11 w-11 place-items-center rounded-2xl bg-white/5 text-lg">🔒</div>
         <div>
           <div className="text-[11px] font-black uppercase tracking-[0.16em]">Round {m.round}</div>
-          <div className="font-semibold">Locked — unlocks when the round starts</div>
+          <div className="font-semibold">{oneClock ? 'Locked — unlocks when you submit the one before' : 'Locked — unlocks when the round starts'}</div>
         </div>
       </div>
     );

@@ -10,7 +10,7 @@ export interface EventInfo {
   meetingLocation: { name: string; address: string; directionsUrl: string }; reminders: InfoItem[];
   prize: { title: string; lines: string[]; footnote?: string };
   features: { drinks: boolean; gallery: boolean; announcements: boolean };
-  race: { challengeMinutes: number; transitionMinutes: number; rounds: number; warningMinutes: number; scheduledStartLabel?: string };
+  race: { challengeMinutes: number; transitionMinutes: number; rounds: number; warningMinutes: number; scheduledStartLabel?: string; finishBy?: string };
   logoUrl: string; heroUrl: string | null; trophyUrl: string | null;
 }
 export interface TeamState {

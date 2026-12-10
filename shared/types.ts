@@ -49,6 +49,8 @@ export interface EventSettings {
     uploadGraceMinutes: number;
     warningMinutes: number;
     scheduledStartLabel: string;
+    /** 'HH:MM' Melbourne time: one race clock for all challenges, counting down to this time (no per-challenge limit). Blank = timed rounds. */
+    finishBy?: string;
   };
   questions: {
     perCategory: Record<string, number>; // CHEEKY: 2, PERSONALITY: 2, CREATIVE: 1
@@ -102,6 +104,8 @@ export interface RacePublicState {
   endedAt: string | null;
   challengeMinutes: number;
   transitionMinutes: number;
+  /** One race clock to a finish time (phaseEndsAt) instead of timed rounds. */
+  finishBy: boolean;
   /** Server clock at response time — clients compute their offset from this. */
   serverTime: string;
 }

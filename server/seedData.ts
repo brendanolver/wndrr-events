@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: EventSettings = {
     rounds: 4,
     challengeMinutes: 15,
     transitionMinutes: 0, // dry run 10 Dec: no in-between rounds — next challenge starts straight away
+    finishBy: '12:30', // dry run 10 Dec: one race clock for all challenges, counting down to 12:30pm
     uploadGraceMinutes: 3,
     warningMinutes: 2,
     scheduledStartLabel: '11:00am',
