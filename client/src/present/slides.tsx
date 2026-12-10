@@ -55,6 +55,7 @@ function SubmissionSlide({ s }: { s: Slide }) {
   const media = (s.media as (MediaItem | undefined)[]) ?? [];
   const layout = s.layout as string;
   const questions = s.questions as string[] | undefined;
+  const questionNumber = s.questionNumber as number | undefined;
   const link = s.link as string | null | undefined;
   const explanation = s.explanation as string | null | undefined;
 
@@ -117,10 +118,19 @@ function SubmissionSlide({ s }: { s: Slide }) {
           <div className="flex min-h-0 flex-col justify-center gap-8">
             {questions && questions.length > 0 && (
               <div>
-                <div className="eyebrow !text-xl">The questions</div>
-                <ol className="mt-4 space-y-4 text-3xl font-semibold leading-snug">
-                  {questions.map((q, i) => <li key={i} className="flex gap-4"><span className="text-gold tabular">{i + 1}</span><span>{q}</span></li>)}
-                </ol>
+                {questionNumber ? (
+                  <>
+                    <div className="eyebrow !text-xl">Question {questionNumber}</div>
+                    <div className="serif-accent mt-4 text-5xl leading-tight">{questions[0]}</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="eyebrow !text-xl">The questions</div>
+                    <ol className="mt-4 space-y-4 text-3xl font-semibold leading-snug">
+                      {questions.map((q, i) => <li key={i} className="flex gap-4"><span className="text-gold tabular">{i + 1}</span><span>{q}</span></li>)}
+                    </ol>
+                  </>
+                )}
               </div>
             )}
             {explanation && <div className="serif-accent text-5xl leading-tight">“{explanation}”</div>}

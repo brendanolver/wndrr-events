@@ -5,6 +5,7 @@ import { prisma } from './db';
 import { audit } from './audit';
 import { settingsOf, updateSettings } from './eventService';
 import { parseMenuText } from '../shared/menu';
+import { NO_FILTER_SLOTS } from './seedData';
 
 /** Belasco first-drink shortlist, from the venue's Nov '26 drinks list (by the glass / pint / bottle only). */
 export const BELASCO_FIRST_DRINK_MENU = `## Cocktails
@@ -190,6 +191,18 @@ const UPDATES: Update[] = [
       if (!was) return null;
       await updateSettings(eventId, { race: { transitionMinutes: 0 } });
       return { transitionMinutes: { from: was, to: 0 } };
+    },
+  },
+  {
+    // Dry run 10 Dec: NO FILTER takes a separate video for each question instead of one long video.
+    key: 'no-filter-video-per-question-2026-12',
+    async run(eventId) {
+      const c = await prisma.challenge.findFirst({ where: { eventId, code: 'M04' } });
+      const slots = (c?.slots ?? []) as { key: string }[];
+      if (!c || slots.some((x) => /^q\d$/.test(x.key))) return null;
+      const requirements = ((c.requirements ?? []) as string[]).map((r) => (/one continuous video/i.test(r) ? 'Film each answer as its own short video — one upload per question.' : r));
+      await prisma.challenge.update({ where: { id: c.id }, data: { slots: NO_FILTER_SLOTS as never, requirements: requirements as never, submissionLabel: c.submissionLabel === 'Video' ? 'Videos' : c.submissionLabel } });
+      return { slots: NO_FILTER_SLOTS.map((x) => x.key) };
     },
   },
 ];

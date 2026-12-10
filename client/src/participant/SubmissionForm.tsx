@@ -51,8 +51,10 @@ const INSTAGRAM_RE = /^https?:\/\/(www\.|m\.)?instagram\.com\/(?:[A-Za-z0-9_.]+\
 const acceptFor = (k: SubmissionSlot['kind']) =>
   k === 'image' ? 'image/*,.heic,.heif' : k === 'video' ? 'video/*,.mov,.mp4' : 'image/*,video/*,.heic,.heif,.mov,.mp4';
 
-export function SubmissionForm({ challenge, purpose = 'SUBMISSION', submitLabel, onDone, resubmitting }: {
+export function SubmissionForm({ challenge, purpose = 'SUBMISSION', submitLabel, onDone, resubmitting, slotNotes }: {
   challenge: ChallengeCard; purpose?: 'SUBMISSION' | 'SELFIE'; submitLabel?: string; onDone?: () => void; resubmitting?: boolean;
+  /** Extra line under a slot's label, by slot key (NO FILTER: the question being answered). */
+  slotNotes?: Record<string, string>;
 }) {
   const qc = useQueryClient();
   const draft = useDraft(challenge.id);
@@ -99,7 +101,8 @@ export function SubmissionForm({ challenge, purpose = 'SUBMISSION', submitLabel,
   };
   const states = challenge.slots.map(slotState);
   const anyUploading = states.includes('uploading');
-  const ready = states.every((s) => s === 'ok') && (!challenge.requiresConsent || draft.consent);
+  const hasSomething = challenge.slots.some((slot) => (slot.kind === 'url' || slot.kind === 'text' ? Boolean((draft.fields[slot.key] ?? '').trim()) : Boolean(draft.uploads[slot.key])));
+  const ready = states.every((s) => s === 'ok') && hasSomething && (!challenge.requiresConsent || draft.consent);
 
   const submit = async () => {
     setErr(null);
@@ -140,6 +143,7 @@ export function SubmissionForm({ challenge, purpose = 'SUBMISSION', submitLabel,
               <div className="font-bold">{slot.label}{slot.required ? '' : <span className="ml-1 text-xs font-normal text-mute">(optional)</span>}</div>
               {st === 'ok' && (item || draft.fields[slot.key]) && <span className="text-xs font-bold text-ok">✓ Ready</span>}
             </div>
+            {slotNotes?.[slot.key] && <div className="mb-2 font-semibold leading-snug text-gold">{slotNotes[slot.key]}</div>}
             {slot.help && <div className="mb-3 text-xs text-mute">{slot.help}</div>}
             {slot.kind === 'url' || slot.kind === 'text' ? (
               <>

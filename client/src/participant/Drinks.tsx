@@ -22,7 +22,7 @@ export function DrinksPage({ st }: { st: PState }) {
   const d = q.data;
   const header = <PageHeader eyebrow={st.team ? `Team ${st.team.name}` : 'Drinks'} title="First drink" />;
   if (!d?.enabled) return <div>{header}<div className="px-5"><Empty title="Drinks pre-ordering isn’t on today" /></div></div>;
-  if (!d.available) return <div>{header}<div className="px-5"><Empty icon="🔒" title="Opens with the secret destination" body="Finish the race to unlock your first drink order." /></div></div>;
+  if (!d.available) return <div>{header}<div className="px-5"><Empty icon="🔒" title="Opens with the secret destination" body="Your first drink order opens when the secret destination is revealed." /></div></div>;
 
   const order = d.order;
   const showMenu = !order || changing;

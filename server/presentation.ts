@@ -43,6 +43,24 @@ export async function buildSlides(e: Event, opts: { highlightsOnly: boolean }) {
       }
       const media = mediaOf(sub);
       const fields = (sub.fields ?? {}) as Record<string, string>;
+      // NO FILTER with a video per question: one slide per answer, with its question alongside.
+      const perQuestion = media.filter((m) => /^q\d$/.test(m.slotKey)).sort((a, b) => a.slotKey.localeCompare(b.slotKey));
+      if (c.code === 'M04' && perQuestion.length) {
+        const teamQs = qa.filter((q) => q.teamId === t.id);
+        for (const m of perQuestion) {
+          const n = Number(m.slotKey.slice(1));
+          const q = teamQs.find((x) => x.slot === n);
+          slides.push({
+            type: 'submission', layout: 'video',
+            challenge: { code: c.code, title: c.title, kind: c.kind },
+            team: teamInfo(t.id),
+            media: [m],
+            questions: q ? [q.question.text] : undefined,
+            questionNumber: n,
+          });
+        }
+        continue;
+      }
       const isCampaign = media.some((m) => m.slotKey === 'original') && media.some((m) => m.slotKey === 'recreation');
       slides.push({
         type: 'submission',

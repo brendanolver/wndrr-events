@@ -2,6 +2,11 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.5 — 2026-12-10 (dry-run fixes, round 2)
+- **NO FILTER: a video per question.** Five separate video uploads (Question 1–5), each with the team's dealt question shown above it. Any can be skipped (swapped question or no answer), but at least one video is needed. Judges see "Question N" on each video; the presentation gives each answer its own slide with its question. Applied to live and rehearsal events on boot (`no-filter-video-per-question-2026-12`).
+- **Next challenge button.** Under a finished main challenge: "Next challenge: …" opens it straight away; if it hasn't started yet the captain gets "Start next challenge" (starts it early, then opens it). After the last main challenge: a choice of two buttons, "Bonus challenges" or "Drinks menu" (drink orders still open only once the destination is revealed — a note says so until then).
+- Home and the challenge screen now show the team's own clock when they're ahead.
+
 ## v1.1.4 — 2026-12-10 (dry-run fixes)
 - **Finish early, start early:** once a team has submitted its current main challenge, the captain can start the next one straight away (“Finished early? Round N is ready”). It gets the full challenge time on its own clock, shown as “ROUND N OF 4 · AHEAD”. Pausing the race adds the paused time to it; extending the round doesn't (it stays inside its round). Endpoint: `POST /api/p/race/next` (captain only).
 - **No in-between rounds:** transition time set to 0 for live and test events, so the next challenge starts as soon as a round ends.

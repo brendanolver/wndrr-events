@@ -141,6 +141,8 @@ export interface ChallengeSeed {
 }
 
 const photo = (label = 'Team photo', help?: string): SubmissionSlot => ({ key: 'photo', label, kind: 'image', required: true, help });
+/** NO FILTER: one video per question (q1–q5 match the team's dealt questions in order). Any can be skipped. */
+export const NO_FILTER_SLOTS: SubmissionSlot[] = [1, 2, 3, 4, 5].map((n) => ({ key: `q${n}`, label: `Question ${n}`, kind: 'video', required: false, help: 'Skip it if the question was swapped out or they didn’t want to answer.' }));
 const video = (label = 'Video', help?: string): SubmissionSlot => ({ key: 'video', label, kind: 'video', required: true, help });
 const PUBLIC_CONSENT = 'I confirm everyone featured agreed to be photographed/filmed and to have it shown at the private WNDRR Christmas party.';
 
@@ -205,10 +207,10 @@ export const CHALLENGES: ChallengeSeed[] = [
       'Offer $20 for participating — and pay it regardless of their answers.',
       'Don’t pressure anyone. Respect anyone who declines.',
       'Every team member asks one question.',
-      'One continuous video where practical — aim for 90–120 seconds.',
+      'Film each answer as its own short video — one upload per question.',
       'Skip or replace any question you or the interviewee are uncomfortable with — no penalty.',
     ],
-    slots: [video('Interview video', 'Aim for 90–120 seconds')], points: 100, scoring: 'JUDGED', submissionLabel: 'Video',
+    slots: NO_FILTER_SLOTS, points: 100, scoring: 'JUDGED', submissionLabel: 'Videos',
     requiresConsent: true,
     consentText: 'The interviewee is 18+, was told what this is for, and gave clear consent to be recorded and shown at the private WNDRR Christmas party. They were paid the agreed $20.',
   },

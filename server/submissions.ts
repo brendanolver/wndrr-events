@@ -133,6 +133,7 @@ export async function finalizeSubmission(auth: AuthContext, submissionId: string
         mediaLinks.push({ slotKey: slot.key, mediaId: m.id });
       }
     }
+    if (!mediaLinks.length && !Object.keys(fields).length) throw new HttpError(400, slots.some((x) => x.kind === 'video') ? 'Add at least one video before submitting.' : 'Add something before submitting.');
     if (challenge.requiresConsent && !body.consent) throw new HttpError(400, 'Please confirm consent before submitting.');
 
     // Duplicate media check: same file hash used anywhere else in this event's submissions.

@@ -81,7 +81,7 @@ function ScoreRow({ item: i, d, canScore }: { item: Item; d: JData; canScore: bo
               <div className={cx('grid gap-2', i.submission.media.length > 1 ? 'grid-cols-2' : 'grid-cols-1')}>
                 {i.submission.media.map((m) => (
                   <div key={m.id}>
-                    <div className="eyebrow mb-1">{m.slotKey}</div>
+                    <div className="eyebrow mb-1">{/^q\d$/.test(m.slotKey) ? `Question ${m.slotKey.slice(1)}` : m.slotKey}</div>
                     <MediaView kind={m.kind} url={m.url} downloadUrl={m.downloadUrl} className="aspect-video w-full rounded-xl" fit="contain" />
                   </div>
                 ))}

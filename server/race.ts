@@ -218,7 +218,7 @@ export async function startNextEarly(eventId: string, teamId: string, actor: Act
     await audit(actor, eventId, 'race.next_early', 'TeamChallengeAssignment', next.id, { round: next.round, challenge: next.challenge.title, raceRound: race.round, phase: race.phase });
     notifyEvent(eventId, ['race', 'tracker', 'state']);
     notifyAdmins(eventId, ['admin', 'race-admin', 'alerts']);
-    return { round: next.round, deadlineAt };
+    return { round: next.round, deadlineAt, challengeId: next.challengeId };
   });
 }
 

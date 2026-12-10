@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { QUESTION_CATEGORY_LABELS, type QuestionCategory } from '@shared/constants';
@@ -62,6 +62,8 @@ export function RacePage({ st }: { st: PState }) {
           main={main}
           bonusSubs={bonus?.submissions}
           onBack={() => setParams({ tab: main ? 'main' : 'bonus' }, { replace: true })}
+          onOpen={(id) => { setParams({ tab: 'main', c: id }); window.scrollTo({ top: 0 }); }}
+          onBonus={() => { setParams({ tab: 'bonus' }); window.scrollTo({ top: 0 }); }}
         />
       );
     }
@@ -136,6 +138,12 @@ export function RacePage({ st }: { st: PState }) {
   );
 }
 
+/** NO FILTER: put each dealt question above its video slot (slot q1 = question slot 1, and so on). */
+function questionNotes(challenge: ChallengeCard, race: RaceView): Record<string, string> | undefined {
+  if (!challenge.slots.some((x) => /^q\d$/.test(x.key)) || !race.questions.length) return undefined;
+  return Object.fromEntries(race.questions.map((q) => [`q${q.slot}`, q.text])); // swaps keep the slot number
+}
+
 /** Race clock for other screens (Home): follows the team's own clock when it is ahead. */
 export function LiveRaceClock({ st }: { st: PState }) {
   const race = useRace();
@@ -162,27 +170,34 @@ export function nextEarly(r: RaceView, now: number) {
   return next;
 }
 
-function StartNextEarly({ r, isCaptain }: { r: RaceView; isCaptain: boolean }) {
+/** Captain starts the next challenge early; resolves to the new challenge's id. */
+function useStartNext() {
   const qc = useQueryClient();
-  const now = useNow(1000);
-  const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const next = nextEarly(r, now);
-  if (!next) return null;
-  const go = async () => {
+  const go = async (): Promise<string | null> => {
     setBusy(true);
     setErr(null);
     try {
-      await post('/api/p/race/next');
+      const res = await post<{ challengeId: string }>('/api/p/race/next');
       await qc.invalidateQueries({ queryKey: ['p'] });
-      setAsk(false);
+      return res.challengeId;
     } catch (e) {
       setErr(e);
+      return null;
     } finally {
       setBusy(false);
     }
   };
+  return { go, busy, err };
+}
+
+function StartNextEarly({ r, isCaptain }: { r: RaceView; isCaptain: boolean }) {
+  const now = useNow(1000);
+  const [ask, setAsk] = useState(false);
+  const start = useStartNext();
+  const next = nextEarly(r, now);
+  if (!next) return null;
   return (
     <Card className="border-gold/50 bg-gold/10">
       <div className="eyebrow !text-gold">Finished early?</div>
@@ -191,10 +206,55 @@ function StartNextEarly({ r, isCaptain }: { r: RaceView; isCaptain: boolean }) {
       {isCaptain
         ? <Button className="mt-3 w-full" onClick={() => setAsk(true)}>Start round {next.round} now</Button>
         : <div className="mt-3 text-sm font-semibold text-gold">Your captain can start it now.</div>}
-      <Confirm open={ask} title={`Start round ${next.round} now?`} body="Your next challenge unlocks straight away and its timer starts. This can’t be undone." confirmLabel="Start it" busy={busy} onConfirm={go} onClose={() => setAsk(false)}>
-        <ErrorNote error={err} />
+      <Confirm open={ask} title={`Start round ${next.round} now?`} body="Your next challenge unlocks straight away and its timer starts. This can’t be undone." confirmLabel="Start it" busy={start.busy} onConfirm={async () => { if (await start.go()) setAsk(false); }} onClose={() => setAsk(false)}>
+        <ErrorNote error={start.err} />
       </Confirm>
     </Card>
+  );
+}
+
+/** Under a finished main challenge: jump straight to the next one (starting it first if the captain can). */
+function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState; r: RaceView; main: MainItem; isCaptain: boolean; onOpen: (challengeId: string) => void; onBonus: () => void }) {
+  const now = useNow(1000);
+  const navigate = useNavigate();
+  const [ask, setAsk] = useState(false);
+  const start = useStartNext();
+  const finished = main.status === 'SUBMITTED' || main.status === 'COMPLETE_OVERRIDE' || main.status === 'TIMED_OUT' || main.status === 'INCOMPLETE';
+  if (!finished || r.race.status === 'NOT_STARTED') return null;
+  const next = r.main.find((m) => m.round === main.round + 1);
+  if (!next) {
+    return (
+      <Card className="border-gold/50 bg-gold/10">
+        <div className="eyebrow !text-gold">That’s the last main challenge</div>
+        <div className="display mt-1 text-2xl leading-none">Main challenges done</div>
+        <p className="mt-2 text-sm text-mute">Where to next?</p>
+        <div className={cx('mt-3 grid gap-3', r.bonusOpen && st.drinks.enabled ? 'grid-cols-2' : 'grid-cols-1')}>
+          {r.bonusOpen && <Button size="lg" className="w-full" onClick={onBonus}>Bonus challenges</Button>}
+          {st.drinks.enabled && <Button size="lg" className="w-full" onClick={() => navigate('/drinks')}>Drinks menu</Button>}
+        </div>
+        {st.drinks.enabled && !st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Drink orders open when the secret destination is revealed.</div>}
+      </Card>
+    );
+  }
+  if (next.status !== 'LOCKED' && next.challenge) {
+    const id = next.challenge.id;
+    return <Button size="lg" className="w-full" onClick={() => onOpen(id)}>Next challenge: {next.challenge.title} →</Button>;
+  }
+  const canStart = nextEarly(r, now)?.round === next.round;
+  if (!canStart) {
+    return <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-mute">Round {next.round} unlocks when the round ends{r.race.status === 'PAUSED' ? ' — the race is paused right now' : ''}.</div>;
+  }
+  if (!isCaptain) {
+    return <div className="rounded-2xl border border-gold/40 bg-gold/10 px-4 py-4 text-sm font-semibold text-gold">Round {next.round} is ready — your captain can start it now.</div>;
+  }
+  return (
+    <>
+      <Button size="lg" className="w-full" onClick={() => setAsk(true)}>Start next challenge (round {next.round}) →</Button>
+      <Confirm open={ask} title={`Start round ${next.round} now?`} body={`Your next challenge unlocks straight away and you get the full ${r.race.challengeMinutes} minutes for it. This can’t be undone.`} confirmLabel="Start it" busy={start.busy}
+        onConfirm={async () => { const id = await start.go(); if (id) { setAsk(false); onOpen(id); } }} onClose={() => setAsk(false)}>
+        <ErrorNote error={start.err} />
+      </Confirm>
+    </>
   );
 }
 
@@ -243,8 +303,8 @@ function MainCard({ m, onOpen }: { m: MainItem; onOpen: () => void }) {
   );
 }
 
-function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack }: {
-  st: PState; race: RaceView; challenge: ChallengeCard; main?: MainItem; bonusSubs?: SubmissionView[]; onBack: () => void;
+function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack, onOpen, onBonus }: {
+  st: PState; race: RaceView; challenge: ChallengeCard; main?: MainItem; bonusSubs?: SubmissionView[]; onBack: () => void; onOpen: (challengeId: string) => void; onBonus: () => void;
 }) {
   const [editing, setEditing] = useState(false);
   const isCaptain = st.me.isCaptain;
@@ -304,7 +364,7 @@ function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack }: {
           {latest && !showForm && canSubmit && (main || challenge.scoring === 'STREET_SMART' || latest.status === 'SUBMITTED') && (
             <Button variant="outline" className="mt-3 w-full" onClick={() => setEditing(true)}>{!main && challenge.scoring === 'STREET_SMART' && latest.status === 'APPROVED' ? 'Try a better street' : 'Replace submission'}</Button>
           )}
-          {showForm && <SubmissionForm challenge={challenge} resubmitting={Boolean(latest)} onDone={() => setEditing(false)} />}
+          {showForm && <SubmissionForm challenge={challenge} resubmitting={Boolean(latest)} onDone={() => setEditing(false)} slotNotes={questionNotes(challenge, race)} />}
           {!isCaptain && open && !latest && (
             <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-mute">Only your captain can submit. Get the content on their phone — AirDrop works great.</div>
           )}
@@ -312,6 +372,8 @@ function ChallengeDetail({ st, race, challenge, main, bonusSubs, onBack }: {
             <div className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-mute">{main?.status === 'TIMED_OUT' ? 'Time ran out before a submission came in. Talk to Brendan or Lucy if something went wrong.' : 'Submissions are closed for this challenge.'}</div>
           )}
         </section>
+
+        {main && !showForm && <NextChallenge st={st} r={race} main={main} isCaptain={isCaptain} onOpen={onOpen} onBonus={onBonus} />}
       </div>
     </div>
   );

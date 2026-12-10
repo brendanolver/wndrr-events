@@ -163,7 +163,7 @@ export async function simulate(eventId: string, what: string, actor: Actor) {
     if (!targets.length && what === 'all') targets = await prisma.teamChallengeAssignment.findMany({ where: { eventId, status: 'LOCKED' }, include: { challenge: true, team: true } });
     for (const a of targets) {
       const sub = await prisma.submission.create({
-        data: { eventId, teamId: a.teamId, challengeId: a.challengeId, assignmentId: a.id, idempotencyKey: crypto.randomUUID(), status: 'SUBMITTED', submittedAt: new Date(), consentConfirmed: true, submittedById: a.team.captainId, fields: a.challenge.code === 'M03' ? { instagram_url: 'https://www.instagram.com/p/TEST123/' } as never : {} as never },
+        data: { eventId, teamId: a.teamId, challengeId: a.challengeId, assignmentId: a.id, idempotencyKey: crypto.randomUUID(), status: 'SUBMITTED', submittedAt: new Date(), consentConfirmed: true, submittedById: a.team.captainId, fields: {} as never },
       });
       for (const slot of slotsOf(a.challenge)) {
         if (slot.kind === 'url' || slot.kind === 'text') continue;
