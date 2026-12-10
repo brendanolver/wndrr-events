@@ -2,6 +2,10 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.9 — 2026-12-10
+- **Lunch presentation on phones** (More → Lunch presentation, `/presentation`): the big-screen slides on a 16:9 canvas scaled to the phone, swipe or arrows, sideways for bigger. Opens at `phoneDeck.opensAt` (default 13:30 Melbourne on the event day; test events use today's date) — Settings → Features has the toggle and time. Signed-in guests only; no download links; the results slides appear only once results are revealed on the big screen. NO FILTER videos included (Brendan confirmed). Home links to it at lunch.
+- **Last challenge card:** Bonus challenges now sits above Drinks menu (stacked, full width).
+
 ## v1.1.8 — 2026-12-10
 - **Yacht address:** 88 NewQuay Promenade, Docklands VIC 3008 (confirmed by Brendan from the booking), replacing 131 Harbour Esplanade. Updates the depart / boarding / cruise itinerary items and their directions links on live and rehearsal events on boot (`yacht-address-88-newquay-2026-12`), the seed, and the Home "All aboard" card.
 - **Note on v1.1.7:** `finishBy: '12:30'` is also in the default settings, so every event switched to the one-clock race as soon as v1.1.7 deployed (the live event's boot update logged "skipped" because the default already applied). A rehearsal race that was running in rounds at that moment ends at the end of its current round. Reset and restart the rehearsal race to test the new clock.

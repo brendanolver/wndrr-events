@@ -21,6 +21,8 @@ export interface InfoItem {
 }
 
 export interface EventSettings {
+  /** Lunch presentation on guests' phones (no downloads, results only once revealed). opensAt = 'HH:MM' Melbourne on the event day. */
+  phoneDeck?: { enabled: boolean; opensAt: string };
   headlineLines: string[]; // e.g. ["WNDRR.", "XMAS '26"]
   dateLine: string; // "11.12.26 — MELBOURNE"
   tagline: string; // "One crew. Three teams. One champion."

@@ -24,6 +24,7 @@ export interface PState {
   race: RacePublicState;
   unread: number;
   drinks: { enabled: boolean; locked: boolean; ordered: boolean };
+  deck?: { enabled: boolean; open: boolean; opensAt: string | null };
   serverTime: string;
 }
 export interface ItineraryItem {
@@ -91,6 +92,8 @@ export const useReveal = (enabled = true) => q<{ revealed: boolean; teamRevealAt
 export const useTracker = () => q<{ teams: TrackerTeam[]; race: RacePublicState }>('tracker', '/api/p/tracker', ['tracker', 'race']);
 export const useRace = () => q<RaceView>('race', '/api/p/race', ['race', 'team']);
 export const useDestination = () => q<Destination>('destination', '/api/p/destination', ['destination']);
+export interface PhoneDeck { enabled: boolean; open: boolean; opensAt: string | null; slides: ({ index: number; type: string } & Record<string, unknown>)[]; logoUrl?: string | null; trophyUrl?: string | null }
+export const usePhoneDeck = () => q<PhoneDeck>('deck', '/api/p/presentation', ['state', 'presentation', 'gallery']);
 export const useDrinks = () => q<DrinksView>('drinks', '/api/p/drinks', ['drinks', 'destination']);
 export const useAnnouncements = () => q<{ announcements: Announcement[] }>('announcements', '/api/p/announcements', ['announcements', 'home']);
 export const useGallery = () => q<{ enabled: boolean; items: GalleryItem[]; teams?: { id: string; name: string }[] }>('gallery', '/api/p/gallery', ['gallery']);

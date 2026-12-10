@@ -11,6 +11,7 @@ import { finalizeSubmission, startSubmission } from '../submissions';
 import { replaceQuestion } from '../questionsService';
 import { finalResults } from '../scoringService';
 import { audit } from '../audit';
+import { buildPhoneSlides, phoneDeckState } from '../presentation';
 import { notifyAdmins, notifyEvent, notifyTeam } from '../realtime';
 import { stageAtLeast } from '../../shared/constants';
 
@@ -56,6 +57,7 @@ participantRouter.get('/state', async (req, res) => {
     race,
     unread: anns.filter((a) => a.reads.length === 0).length,
     drinks: { enabled: s.features.drinks, locked: s.drinks.ordersLocked, ordered: Boolean(order) },
+    deck: phoneDeckState(e),
     serverTime: new Date().toISOString(),
   });
 });
@@ -118,6 +120,14 @@ participantRouter.post('/race/next', async (req, res) => {
   const team = await prisma.team.findUnique({ where: { id: teamId } });
   if (team?.captainId !== p.id) throw new HttpError(403, 'Only your captain can start the next challenge.');
   res.json(await startNextEarly(e.id, teamId, actor));
+});
+
+participantRouter.get('/presentation', async (req, res) => {
+  const { e } = await ctx(req);
+  const deck = phoneDeckState(e);
+  if (!deck.open) return res.json({ ...deck, slides: [] });
+  const s = settingsOf(e);
+  res.json({ ...deck, slides: await buildPhoneSlides(e), logoUrl: signedMediaUrl(s.branding.logoMediaId), trophyUrl: signedMediaUrl(s.branding.trophyMediaId) });
 });
 
 participantRouter.post('/race/finish', async (req, res) => {

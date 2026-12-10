@@ -276,9 +276,9 @@ function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState
         <div className="eyebrow !text-gold">That’s the last main challenge</div>
         <div className="display mt-1 text-2xl leading-none">Main challenges done</div>
         <p className="mt-2 text-sm text-mute">Where to next?</p>
-        <div className={cx('mt-3 grid gap-3', r.bonusOpen && st.drinks.enabled ? 'grid-cols-2' : 'grid-cols-1')}>
-          {r.bonusOpen && <Button size="lg" className="w-full" onClick={onBonus}>Bonus challenges</Button>}
-          {st.drinks.enabled && <Button size="lg" className="w-full" loading={revealing} onClick={drinks}>Drinks menu</Button>}
+        <div className="mt-3 space-y-3">
+          {r.bonusOpen && <Button size="lg" variant={st.drinks.enabled ? 'outline' : undefined} className="w-full" onClick={onBonus}>Bonus challenges →</Button>}
+          {st.drinks.enabled && <Button size="lg" className="w-full" loading={revealing} onClick={drinks}>Drinks menu →</Button>}
         </div>
         {st.drinks.enabled && !st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Tapping Drinks menu reveals your secret destination.</div>}
         <ErrorNote error={revealErr} />

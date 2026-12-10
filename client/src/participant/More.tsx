@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { fmtTime } from '../lib/format';
 import { useQueryClient } from '@tanstack/react-query';
 import { stageAtLeast } from '@shared/constants';
 import { Card, Confirm } from '../components/ui';
@@ -17,6 +18,7 @@ export function More({ st }: { st: PState }) {
     { to: '/gallery', label: 'Gallery', sub: 'Photos & videos from the day', show: e.features.gallery },
     { to: '/destination', label: 'Secret destination', sub: st.team?.destinationUnlocked ? 'Unlocked' : 'Locked', show: Boolean(st.team?.destinationUnlocked) },
     { to: '/drinks', label: 'First drink', sub: st.drinks.ordered ? 'Ordered ✓' : 'Pre-order', show: st.drinks.enabled && Boolean(st.team?.destinationUnlocked) },
+    { to: '/presentation', label: 'Lunch presentation', sub: st.deck?.open ? 'Watch it on your phone' : `Opens at ${fmtTime(st.deck?.opensAt)}`, show: Boolean(st.deck?.enabled) },
     { to: '/results', label: 'Results', sub: 'The champion', show: e.resultsRevealed },
     { to: '/reveal', label: 'Replay team reveal', sub: 'Watch it again', show: stageAtLeast(e.stage, 'TEAM_REVEAL') },
     { to: '/schedule', label: 'Schedule', sub: 'The full day', show: true },

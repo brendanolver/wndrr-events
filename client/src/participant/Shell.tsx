@@ -18,6 +18,7 @@ import { More } from './More';
 import { RevealPage } from './Reveal';
 import { DestinationPage } from './Destination';
 import { DrinksPage } from './Drinks';
+import { PresentationPage } from './Presentation';
 import { AnnouncementsPage } from './Announcements';
 import { GalleryPage, GalleryUploadFinisher } from './Gallery';
 import { ResultsPage } from './Results';
@@ -112,6 +113,7 @@ export function Shell() {
           <Route path="/reveal" element={<RevealPage st={data} />} />
           <Route path="/destination" element={<DestinationPage st={data} />} />
           <Route path="/drinks" element={<DrinksPage st={data} />} />
+          <Route path="/presentation" element={<PresentationPage st={data} />} />
           <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/gallery" element={<GalleryPage st={data} />} />
           <Route path="/results" element={<ResultsPage st={data} />} />

@@ -60,6 +60,7 @@ export const DEFAULT_SETTINGS: EventSettings = {
     ordersLocked: false,
     intro: 'WNDRR is shouting. Pick your first drink and it will be waiting at the bar.',
   },
+  phoneDeck: { enabled: true, opensAt: '13:30' }, // lunch presentation on phones from 1:30pm
   access: { nameLogin: true, code: 'XMAS26' },
   readiness: {},
 };

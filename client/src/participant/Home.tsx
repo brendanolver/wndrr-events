@@ -150,8 +150,9 @@ function NextUp({ st }: { st: PState }) {
     }
     return card('Race complete', 'Nice work.', 'Hold tight — your next destination unlocks shortly.');
   }
-  if (!e.resultsRevealed) return card('Lunch', 'Eyes on the screen.', 'Every team’s work gets shown before the winner is crowned.');
-  if (!stageAtLeast(s, 'YACHT_CRUISE')) return card('Results', 'The champion is crowned.', undefined, '/results', 'See results');
+  const deckLink = st.deck?.open ? <Link to="/presentation" className="text-sm font-semibold text-gold underline">Watch the presentation on your phone →</Link> : null;
+  if (!e.resultsRevealed) return card('Lunch', 'Eyes on the screen.', 'Every team’s work gets shown before the winner is crowned.', st.deck?.open ? '/presentation' : undefined, st.deck?.open ? 'Watch on your phone' : undefined);
+  if (!stageAtLeast(s, 'YACHT_CRUISE')) return card('Results', 'The champion is crowned.', undefined, '/results', 'See results', deckLink);
   if (s === 'YACHT_CRUISE') return card('Next stop', 'All aboard.', 'Queen Royal Yacht Charter — 88 NewQuay Promenade, Docklands. DJ Gaz Kempster is on board.', '/schedule', 'Schedule');
   return card('That’s a wrap', 'What a day.', 'Relive it in the gallery.', '/gallery', 'Open gallery');
 }

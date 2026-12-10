@@ -103,6 +103,8 @@ function EventForm({ d }: { d: SettingsData }) {
           <Toggle checked={s.features.announcements} onChange={(v) => set('features', { ...s.features, announcements: v })} label="Announcements" />
           <Toggle checked={s.features.autoUnlockDestinationOnRaceEnd} onChange={(v) => set('features', { ...s.features, autoUnlockDestinationOnRaceEnd: v })} label="Unlock destination automatically when the race ends" />
           <Toggle checked={s.features.allowLateSubmissions} onChange={(v) => set('features', { ...s.features, allowLateSubmissions: v })} label="Accept late submissions (flagged)" />
+          <Toggle checked={Boolean(s.phoneDeck?.enabled)} onChange={(v) => set('phoneDeck', { opensAt: '13:30', ...s.phoneDeck, enabled: v })} label="Lunch presentation on guests’ phones" />
+          <TextField label="Phone presentation opens at (e.g. 13:30)" value={s.phoneDeck?.opensAt ?? ''} onChange={(v) => set('phoneDeck', { enabled: true, ...s.phoneDeck, opensAt: v })} />
           <div>
             <div className="eyebrow mb-1">Other teams’ challenge media visible in gallery from</div>
             <Select value={s.features.galleryShowChallengeMediaFromStage} onChange={(v) => set('features', { ...s.features, galleryShowChallengeMediaFromStage: v })} options={STAGES.map((x) => ({ value: x.key, label: x.label }))} />

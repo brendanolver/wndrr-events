@@ -119,3 +119,35 @@ export async function buildSlides(e: Event, opts: { highlightsOnly: boolean }) {
   slides.push({ type: 'prize', prize: s.prize, trophyUrl: signedMediaUrl(s.branding.trophyMediaId, TTL) });
   return slides.map((x, i) => ({ index: i, ...x }));
 }
+
+/** Melbourne wall-clock 'HH:MM' on the same Melbourne day as `day`, as an instant. */
+function melbourneAt(day: Date, hhmm: string): Date {
+  const [h, m] = hhmm.split(':').map(Number);
+  const wall = (d: Date) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+    return { y: +p.year, mo: +p.month, d: +p.day, ms: Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) };
+  };
+  const t = wall(day);
+  const guess = Date.UTC(t.y, t.mo - 1, t.d, h, m);
+  return new Date(guess - (wall(new Date(guess)).ms - guess));
+}
+
+/** When guests can open the lunch presentation on their phones. Test events use today's date so rehearsals work. */
+export function phoneDeckState(e: Event) {
+  const cfg = settingsOf(e).phoneDeck ?? { enabled: false, opensAt: '' };
+  if (!cfg.enabled || !/^\d{1,2}:\d{2}$/.test((cfg.opensAt ?? '').trim())) return { enabled: false, open: false, opensAt: null as string | null };
+  const opensAt = melbourneAt(e.isTest ? new Date() : e.startsAt, cfg.opensAt.trim());
+  return { enabled: true, open: Date.now() >= opensAt.getTime(), opensAt: opensAt.toISOString() };
+}
+
+const RESULT_SLIDES = new Set(['results-intro', 'place', 'leaderboard']);
+
+/** The deck for guests' phones: same slides as the big screen, minus results until they're revealed, and no download links. */
+export async function buildPhoneSlides(e: Event) {
+  const state = (e.presentation ?? {}) as { highlightsOnly?: boolean };
+  const slides = (await buildSlides(e, { highlightsOnly: Boolean(state.highlightsOnly) })) as Record<string, unknown>[];
+  const revealed = Boolean(e.resultsRevealAt);
+  const kept = slides.filter((x) => x.type !== 'locked' && (revealed || !RESULT_SLIDES.has(x.type as string)));
+  const clean = JSON.parse(JSON.stringify(kept, (k, v) => (k === 'downloadUrl' ? undefined : v))) as Record<string, unknown>[];
+  return clean.map((x, i) => ({ ...x, index: i }));
+}
