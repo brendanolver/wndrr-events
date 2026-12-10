@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.2.2 — 2026-12-10
+- **Back to guest sign in from admin:** "← Back to guest sign in" on the admin sign-in page; "Sign out → guest sign in" (with a confirm) under Sign out in the admin sidebar and phone menu, and on the organiser screen an admin sees at the guest address. One browser holds one session, so going to the guest sign in from admin signs admin out.
+
 ## v1.2.1 — 2026-12-10
 - **Bottom of every bonus challenge — "Where to next?"**: "Next bonus: … →" (the next one the team hasn't submitted yet) and "Finish up — order drinks →" (reveals the secret destination once all main challenges are done). While main challenges are still to do, the second button is "Back to main challenge: … →" with a note that drinks unlock once all mains are done.
 - **Everyone orders their own drink on their own phone:** a callout at the top of the drinks menu ("One drink each — order on your own phone"), on the destination reveal's drinks card, under the Drinks menu / Finish buttons, in the race briefing, on the Home link, and on the "Order in" confirmation (reminding teammates to order theirs).

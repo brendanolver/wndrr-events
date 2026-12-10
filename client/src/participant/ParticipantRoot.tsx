@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMe } from '../lib/auth';
 import { connectRealtime } from '../lib/realtime';
 import { Loading } from '../components/ui';
+import { post } from '../lib/api';
 import { Shell } from './Shell';
 import { Join } from './Join';
 
@@ -47,7 +48,8 @@ function AdminHere({ name }: { name: string }) {
         <div className="text-mute">Signed in as <span className="font-semibold text-fg">{name}</span> (organiser).</div>
         <Link to="/admin" className="block rounded-full bg-gold py-3 font-bold text-ink">Open control centre</Link>
         <Link to="/present" className="block rounded-full border border-white/20 py-3 font-semibold">Open presentation screen</Link>
-        <div className="text-xs text-mute">To see the participant view, open the app in a private window and sign in with the event code.</div>
+        <button onClick={async () => { await post('/api/auth/logout').catch(() => {}); window.location.assign('/'); }} className="block w-full rounded-full border border-white/20 py-3 font-semibold">Sign out → guest sign in</button>
+        <div className="text-xs text-mute">Or open the app in a private window to see the participant view while staying signed in here.</div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 // Admin control centre (/admin/*): login gate, layout, event switcher, routes.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { stageLabel } from '../../../shared/constants';
 import { APP_VERSION } from '../../../shared/version';
 import { post } from '../lib/api';
@@ -80,7 +80,8 @@ function Login({ signedInAsParticipant }: { signedInAsParticipant: boolean }) {
         <label className="mb-5 block"><div className="eyebrow mb-1">Password</div><input className="field" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         <ErrorNote error={err} />
         <Button type="submit" className="mt-4 w-full" loading={busy} disabled={!username || !password}>Sign in</Button>
-        <div className="mt-6 text-center text-xs text-mute">v{APP_VERSION}</div>
+        <a href="/" className="mt-6 block text-center text-sm font-semibold text-gold underline">← Back to guest sign in</a>
+        <div className="mt-4 text-center text-xs text-mute">v{APP_VERSION}</div>
       </form>
     </div>
   );
@@ -92,7 +93,6 @@ interface Counts { outstanding: { bonusPending: number; judgingPending: number }
 
 function Shell() {
   const qc = useQueryClient();
-  const nav = useNavigate();
   const loc = useLocation();
   const me = useAdmin<MeData>('/me', ['admin', 'state']);
   const events = useAdmin<EventsData>('/events', ['admin']);
@@ -115,13 +115,13 @@ function Shell() {
       toast((e as Error).message, 'bad');
     }
   };
-  const logout = async () => {
+  const logout = async (to: '/admin' | '/' = '/admin') => {
     await post('/api/auth/logout').catch(() => {});
     disconnectRealtime();
     qc.clear();
-    nav('/admin');
-    window.location.reload();
+    window.location.assign(to);
   };
+  const toGuest = () => { if (window.confirm('Sign out of admin and go to the guest sign in?')) void logout('/'); };
 
   if (me.isLoading) return <div className="min-h-dvh bg-ink"><Loading /></div>;
   if (!me.data) {
@@ -182,7 +182,8 @@ function Shell() {
           <nav className="px-3">{navList()}</nav>
           <div className="mt-4 border-t border-line px-6 pt-4 text-xs text-mute">
             {me.data.admin.displayName}{me.data.admin.isJudge ? ' · judge' : ''}
-            <button className="ml-2 underline" onClick={logout}>Sign out</button>
+            <button className="ml-2 underline" onClick={() => logout()}>Sign out</button>
+            <button className="mt-2 block text-gold underline" onClick={toGuest}>Sign out → guest sign in</button>
             <div className="mt-2">v{APP_VERSION}</div>
           </div>
         </aside>
@@ -228,7 +229,7 @@ function Shell() {
           <div className="absolute inset-y-0 left-0 w-72 overflow-y-auto bg-ink-2 py-6 safe-top">
             {sidebarHead}
             <nav className="px-3">{navList(true)}</nav>
-            <div className="px-6 text-xs text-mute">{me.data.admin.displayName} · <button className="underline" onClick={logout}>Sign out</button><div className="mt-2">v{APP_VERSION}</div></div>
+            <div className="px-6 text-xs text-mute">{me.data.admin.displayName} · <button className="underline" onClick={() => logout()}>Sign out</button><button className="mt-2 block text-gold underline" onClick={toGuest}>Sign out → guest sign in</button><div className="mt-2">v{APP_VERSION}</div></div>
           </div>
         </div>
       )}
