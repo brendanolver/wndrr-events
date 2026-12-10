@@ -249,6 +249,17 @@ export async function unlockDestination(eventId: string, target: 'all' | string[
   return teams.length;
 }
 
+/** A team that has finished every main challenge reveals the secret destination for itself (and opens its drink orders). */
+export async function revealForFinishedTeam(eventId: string, teamId: string, actor: Actor) {
+  const race = await ensureRaceRow(eventId);
+  if (race.status === 'NOT_STARTED') throw new HttpError(409, 'The race hasn’t started yet.');
+  const s = settingsOf(await loadEvent(eventId));
+  const list = await prisma.teamChallengeAssignment.findMany({ where: { teamId, round: { lte: s.race.rounds } } });
+  if (!list.length || list.some((a) => a.status === 'LOCKED' || a.status === 'ACTIVE')) throw new HttpError(409, 'Finish all your main challenges first.');
+  const n = await unlockDestination(eventId, [teamId], actor, 'Finished all main challenges');
+  return { unlocked: n > 0 };
+}
+
 export async function relockDestination(eventId: string, teamId: string, actor: Actor) {
   await prisma.team.update({ where: { id: teamId }, data: { destinationUnlockedAt: null } });
   await audit(actor, eventId, 'destination.relock', 'Team', teamId);

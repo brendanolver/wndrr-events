@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.1.6 — 2026-12-10
+- **Finish the race → reveal the bar.** When a team has finished all its main challenges, tapping "Drinks menu" unlocks the secret destination for that team only. Every phone on the team plays the reveal, which has the first-drink pre-order on it. The server checks the team really has finished (`POST /api/p/race/finish`), so the venue stays hidden from teams still racing. Admin unlock and the race-end unlock work as before.
+
 ## v1.1.5 — 2026-12-10 (dry-run fixes, round 2)
 - **NO FILTER: a video per question.** Five separate video uploads (Question 1–5), each with the team's dealt question shown above it. Any can be skipped (swapped question or no answer), but at least one video is needed. Judges see "Question N" on each video; the presentation gives each answer its own slide with its question. Applied to live and rehearsal events on boot (`no-filter-video-per-question-2026-12`).
 - **Next challenge button.** Under a finished main challenge: "Next challenge: …" opens it straight away; if it hasn't started yet the captain gets "Start next challenge" (starts it early, then opens it). After the last main challenge: a choice of two buttons, "Bonus challenges" or "Drinks menu" (drink orders still open only once the destination is revealed — a note says so until then).

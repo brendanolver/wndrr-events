@@ -217,6 +217,23 @@ function StartNextEarly({ r, isCaptain }: { r: RaceView; isCaptain: boolean }) {
 function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState; r: RaceView; main: MainItem; isCaptain: boolean; onOpen: (challengeId: string) => void; onBonus: () => void }) {
   const now = useNow(1000);
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [revealing, setRevealing] = useState(false);
+  const [revealErr, setRevealErr] = useState<unknown>(null);
+  // Finished team: the first tap reveals the secret destination (the app then plays the reveal, which has the drink order on it).
+  const drinks = async () => {
+    if (st.team?.destinationUnlocked) return navigate('/drinks');
+    setRevealing(true);
+    setRevealErr(null);
+    try {
+      await post('/api/p/race/finish');
+      await qc.invalidateQueries({ queryKey: ['p'] });
+    } catch (e) {
+      setRevealErr(e);
+    } finally {
+      setRevealing(false);
+    }
+  };
   const [ask, setAsk] = useState(false);
   const start = useStartNext();
   const finished = main.status === 'SUBMITTED' || main.status === 'COMPLETE_OVERRIDE' || main.status === 'TIMED_OUT' || main.status === 'INCOMPLETE';
@@ -230,9 +247,10 @@ function NextChallenge({ st, r, main, isCaptain, onOpen, onBonus }: { st: PState
         <p className="mt-2 text-sm text-mute">Where to next?</p>
         <div className={cx('mt-3 grid gap-3', r.bonusOpen && st.drinks.enabled ? 'grid-cols-2' : 'grid-cols-1')}>
           {r.bonusOpen && <Button size="lg" className="w-full" onClick={onBonus}>Bonus challenges</Button>}
-          {st.drinks.enabled && <Button size="lg" className="w-full" onClick={() => navigate('/drinks')}>Drinks menu</Button>}
+          {st.drinks.enabled && <Button size="lg" className="w-full" loading={revealing} onClick={drinks}>Drinks menu</Button>}
         </div>
-        {st.drinks.enabled && !st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Drink orders open when the secret destination is revealed.</div>}
+        {st.drinks.enabled && !st.team?.destinationUnlocked && <div className="mt-2 text-xs text-mute">Tapping Drinks menu reveals your secret destination.</div>}
+        <ErrorNote error={revealErr} />
       </Card>
     );
   }
