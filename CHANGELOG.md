@@ -2,6 +2,10 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.2.0 — 2026-12-10
+- **Phone presentation videos:** a "▶ Play video" button under any slide with a video opens it in a full-width player with normal controls (× to close). The scaled-down slide's own video controls were too small to tap on a phone.
+- **Dry run (local, phone size), all passed:** one-clock briefing and "FINISH BY · Time left for all challenges" clock; each submit unlocks the next challenge and shows "Next challenge: …"; Recreate the Campaign asks for 2 photos and no link; NO FILTER has 5 video uploads that follow question swaps, one can be skipped; last challenge shows Bonus challenges above Drinks menu; "Finished now — drinks menu" on the bonus tab reveals the bar for that team only (other teams stay locked until race end), Mission Complete centred, drink order placed; phone presentation has one slide per NO FILTER answer, no download links, results slides only after the reveal; schedule shows 88 NewQuay Promenade.
+
 ## v1.1.9 — 2026-12-10
 - **Lunch presentation on phones** (More → Lunch presentation, `/presentation`): the big-screen slides on a 16:9 canvas scaled to the phone, swipe or arrows, sideways for bigger. Opens at `phoneDeck.opensAt` (default 13:30 Melbourne on the event day; test events use today's date) — Settings → Features has the toggle and time. Signed-in guests only; no download links; the results slides appear only once results are revealed on the big screen. NO FILTER videos included (Brendan confirmed). Home links to it at lunch.
 - **Last challenge card:** Bonus challenges now sits above Drinks menu (stacked, full width).
