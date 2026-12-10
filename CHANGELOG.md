@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.2.3 — 2026-12-10
+- **App icon / favicon:** the WNDRR "W" monogram from wndrr.com's favicon, recoloured to the app's gold (#d4b98b) on black (#0b0b0b). Browser tab (favicon.ico 16/32/48 + 32px PNG), iPhone home screen (180px), Android/PWA (192, 512, and a padded maskable 512). Service-worker cache renamed to `wndrr-static-v2` so phones that already opened the app drop the old cached icons.
+
 ## v1.2.2 — 2026-12-10
 - **Back to guest sign in from admin:** "← Back to guest sign in" on the admin sign-in page; "Sign out → guest sign in" (with a confirm) under Sign out in the admin sidebar and phone menu, and on the organiser screen an admin sees at the guest address. One browser holds one session, so going to the guest sign in from admin signs admin out.
 

@@ -1,6 +1,6 @@
 // Minimal service worker: caches only static build assets. Never caches API data, media or
 // invitation links, so unrevealed or private content is never stored offline.
-const CACHE = 'wndrr-static-v1';
+const CACHE = 'wndrr-static-v2';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
