@@ -53,11 +53,22 @@ describe('Main challenge judging', () => {
     expect(s.official).toBe(78); // (70 + 86) / 2
     expect(s.perCriterion.quality).toBe(33);
   });
-  it('is PARTIAL with only one judge and not official', () => {
+  it('one judge scoring every criterion is enough to be official', () => {
     const s = scoreMainChallenge({ challengeId: 'm1', teamId: 't1', assignmentStatus: 'SUBMITTED', hasSubmission: true, criteria, judges, scores: row('t1', 'm1', 'brendan', 30, 20, 20) });
+    expect(s.status).toBe('JUDGED');
+    expect(s.official).toBe(70);
+  });
+  it('ignores a judge who only scored some criteria', () => {
+    const scores = [...row('t1', 'm1', 'brendan', 30, 20, 20), { teamId: 't1', challengeId: 'm1', adminId: 'lucy', criterionId: 'quality', points: 40 }];
+    const s = scoreMainChallenge({ challengeId: 'm1', teamId: 't1', assignmentStatus: 'SUBMITTED', hasSubmission: true, criteria, judges, scores });
+    expect(s.status).toBe('JUDGED');
+    expect(s.official).toBe(70);
+  });
+  it('is PARTIAL when no judge has scored every criterion', () => {
+    const scores = [{ teamId: 't1', challengeId: 'm1', adminId: 'lucy', criterionId: 'quality', points: 40 }];
+    const s = scoreMainChallenge({ challengeId: 'm1', teamId: 't1', assignmentStatus: 'SUBMITTED', hasSubmission: true, criteria, judges, scores });
     expect(s.status).toBe('PARTIAL');
     expect(s.official).toBeNull();
-    expect(s.provisional).toBe(70);
   });
   it('maps assignment states without scores', () => {
     const base = { challengeId: 'm1', teamId: 't1', criteria, judges, scores: [] };

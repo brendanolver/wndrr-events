@@ -73,7 +73,7 @@ adminRouter.get('/overview', async (req, res) => {
   const fullyJudged = (teamId: string, challengeId: string) => {
     const byJudge = new Map<string, number>();
     for (const x of scores) if (x.teamId === teamId && x.challengeId === challengeId) byJudge.set(x.adminId, (byJudge.get(x.adminId) ?? 0) + 1);
-    return [...byJudge.values()].filter((n) => n >= criteria).length >= judges;
+    return judges > 0 && [...byJudge.values()].some((n) => n >= criteria); // one judge's full scores count
   };
   res.json({
     event: { id: e.id, name: e.name, stage: e.stage, paused: e.paused, pausedMessage: e.pausedMessage, isTest: e.isTest, startsAt: e.startsAt, resultsLockedAt: e.resultsLockedAt, resultsRevealAt: e.resultsRevealAt, teamRevealAt: e.teamRevealAt },

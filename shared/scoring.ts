@@ -64,7 +64,7 @@ export interface MainChallengeScore {
   status: JudgingStatus;
   /** Each judge's total (null = not fully scored by that judge). */
   judgeTotals: Record<string, number | null>;
-  /** Official = average of all judges' totals; only set when every judge has scored. */
+  /** Official = average of the totals of the judges who scored every criterion; set once at least one judge has. */
   official: number | null;
   /** Best available figure for the live leaderboard (official, else average of complete judges, else 0). */
   provisional: number;
@@ -116,7 +116,9 @@ export function scoreMainChallenge(params: {
 
   let status: JudgingStatus;
   let official: number | null = null;
-  if (judges.length > 0 && complete.length === judges.length) {
+  // One judge's full scores are enough (event-day call, 11 Dec 2026). If more than one judge
+  // has scored it in full, the official score is the average of those judges.
+  if (judges.length > 0 && complete.length > 0) {
     status = 'JUDGED';
     official = avgComplete;
   } else if (complete.length > 0 || rows.length > 0) {

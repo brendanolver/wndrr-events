@@ -327,7 +327,7 @@ function Criteria() {
         <Button size="sm" loading={busy === 'save'} disabled={!rows} onClick={() => run('save', () => put('/api/admin/criteria', list), 'Criteria saved').then((r) => r !== undefined && setRows(null))}>Save</Button>
         {rows && <Button size="sm" variant="ghost" onClick={() => setRows(null)}>Discard</Button>}
       </div>
-      <p className="mt-2 text-xs text-mute">Each judge scores every criterion; the official score is the average of both judges’ totals. Criteria with scores can’t be removed.</p>
+      <p className="mt-2 text-xs text-mute">A challenge is official once one judge scores every criterion; if both judges do, it’s the average of their totals. Criteria with scores can’t be removed.</p>
     </Panel>
   );
 }

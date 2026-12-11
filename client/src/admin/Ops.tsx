@@ -122,7 +122,7 @@ export function RunSheetPage() {
       </div>
 
       <H>Judging</H>
-      <div className="text-sm">{d.criteria.map((c) => `${c.label} ${c.maxPoints}`).join(' · ')} — official score is the average of both judges. Tiebreakers: {s.scoring.tiebreakers.join(' → ')} → joint decision.</div>
+      <div className="text-sm">{d.criteria.map((c) => `${c.label} ${c.maxPoints}`).join(' · ')} — one judge’s full scores are official (average if both judges score). Tiebreakers: {s.scoring.tiebreakers.join(' → ')} → joint decision.</div>
 
       <div className="page-break" />
       <H>Challenges</H>

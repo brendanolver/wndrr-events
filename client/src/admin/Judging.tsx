@@ -40,7 +40,7 @@ export default function Judging() {
             Still to score ({mineLeft})
           </button>
         )}
-        <span className="text-xs text-mute">Official score = average of {d.judges.map((j) => j.name).join(' & ')}. Scores are hidden from participants.</span>
+        <span className="text-xs text-mute">One judge’s full scores make it official; if {d.judges.map((j) => j.name).join(' & ')} both score it, it’s the average. Scores are hidden from participants.</span>
       </div>
       <div className="space-y-4">
         {list.map((i) => <ScoreRow key={`${i.teamId}:${i.challengeId}`} item={i} d={d} canScore={isJudge && !d.locked} />)}

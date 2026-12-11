@@ -2,6 +2,9 @@
 
 Newest first. Every change bumps the patch version in `package.json` (rolls to the next minor at .9).
 
+## v1.2.4 — 2026-12-11
+- **One judge is enough (event-day call by Brendan):** a main challenge counts as judged — and stops blocking Lock results — once any one judge has scored all its criteria. If more than one judge scores it in full, the official score is the average of those judges; a judge who only scored some criteria is ignored. Before this, every admin account (all are judges) had to score everything, so scores sat at PARTIAL and results couldn't be locked. Dashboard "to judge" count and the Judging / Content / Ops wording updated to match.
+
 ## v1.2.3 — 2026-12-10
 - **App icon / favicon:** the WNDRR "W" monogram from wndrr.com's favicon, recoloured to the app's gold (#d4b98b) on black (#0b0b0b). Browser tab (favicon.ico 16/32/48 + 32px PNG), iPhone home screen (180px), Android/PWA (192, 512, and a padded maskable 512). Service-worker cache renamed to `wndrr-static-v2` so phones that already opened the app drop the old cached icons.
 
